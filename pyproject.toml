@@ -20,8 +20,12 @@ tidb-mcp-server = "pytidb.ext.mcp:main"
 
 [project.optional-dependencies]
 mcp = [
-    "mcp[cli]>=1.26.0",
-    "mcp>=1.26.0",
+    # mcp 2.x removed mcp.server.fastmcp, which the server imports.
+    "mcp[cli]>=1.26.0,<2",
+    "mcp>=1.26.0,<2",
+    # Imported by pytidb.ext.mcp directly; do not rely on them arriving transitively.
+    "click>=8.0",
+    "python-dotenv>=1.0",
 ]
 pandas = [
     "pandas"
@@ -46,8 +50,8 @@ dev = [
     "notebook>=7.3.3",
     "pip>=25.0.1",
     "mypy>=1.15.0",
-    "mcp[cli]>=1.26.0",
-    "mcp>=1.26.0",
+    "mcp[cli]>=1.26.0,<2",
+    "mcp>=1.26.0,<2",
     "pillow",
     "boto3>=1.39.9",
 ]
