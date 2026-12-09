@@ -555,17 +555,7 @@ class Table(Generic[T]):
             return self._has_tidb_index(column_name, "HNSW")
 
     def has_fts_index(self, column_name: str) -> bool:
-        result = self._client.query(
-            """SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-               WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table_name
-                 AND COLUMN_NAME = :column_name AND INDEX_TYPE = 'FULLTEXT'
-               LIMIT 1""",
-            {"table_name": self.table_name, "column_name": column_name},
-        )
-        if result.scalar():
-            return True
-        # Older TiDB Cloud clusters expose full-text indexes through TiFlash.
-        return bool(self._has_tiflash_index(column_name, "FullText"))
+        return self._has_tiflash_index(column_name, "FullText")
 
     def create_vector_index(self, column_name: str, name: str | None = None, **kwargs):
         # TODO: Support if_exists.

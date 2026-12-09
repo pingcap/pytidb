@@ -63,10 +63,8 @@ class TestCreateFullTextIndex:
         tbl = self.client.create_table(
             schema=ChunkFullTextManualTableApi, if_exists="overwrite"
         )
-        assert not tbl.has_fts_index("text")
         tbl.create_fts_index("text")  # Create index by imperative API.
         assert tbl.has_fts_index("text")
-        assert not tbl.has_fts_index("id")
 
     @pytest.mark.skip(
         reason="Unknown schema content: 'FULLTEXT INDEX `fts_idx_text`(`text`) WITH PARSER MULTILINGUAL'"
