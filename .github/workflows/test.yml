@@ -46,7 +46,7 @@ jobs:
       - name: Run Lint
         run: make lint
       - name: Check Format
-        run: uv run --locked ruff format --check
+        run: uv run ruff format --check
 
   test:
     name: Test

@@ -9,11 +9,11 @@ install_dev:
 
 .PHONY: lint
 lint:
-	@PYTHONPATH=$(PWD) uv run --locked ruff check
+	@PYTHONPATH=$(PWD) uv run ruff check
 
 .PHONY: format
 format:
-	@PYTHONPATH=$(PWD) uv run --locked ruff format
+	@PYTHONPATH=$(PWD) uv run ruff format
 
 .PHONY: test
 test:
