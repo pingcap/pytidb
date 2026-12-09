@@ -8,6 +8,7 @@ on:
       - "pytidb/**"
       - "tests/**"
       - "pyproject.toml"
+      - "docs/pyproject.toml"
       - "uv.lock"
       - "Makefile"
       - ".github/workflows/test.yml"
@@ -18,6 +19,7 @@ on:
       - "pytidb/**"
       - "tests/**"
       - "pyproject.toml"
+      - "docs/pyproject.toml"
       - "uv.lock"
       - "Makefile"
       - ".github/workflows/test.yml"
@@ -34,6 +36,8 @@ jobs:
     name: Lint and Format
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      UV_PYTHON: "3.10"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
