@@ -6,6 +6,9 @@ from pytidb.embeddings import EmbeddingFunction
 from pytidb.schema import TableModel, Field
 
 
+pytestmark = pytest.mark.external_models
+
+
 EMBEDDING_MODELS = [
     {
         "id": "openai",

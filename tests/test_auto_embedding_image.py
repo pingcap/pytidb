@@ -8,6 +8,9 @@ from pytidb.table import Table
 from pytidb.embeddings import EmbeddingFunction
 
 
+pytestmark = pytest.mark.external_models
+
+
 pet_images_dir = Path("./tests/fixtures/pet_images")
 
 

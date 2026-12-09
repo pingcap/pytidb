@@ -93,6 +93,7 @@ def reranker():
     )
 
 
+@pytest.mark.external_models
 def test_rerank(text_table: Table, reranker: BaseReranker):
     reranked_results = (
         text_table.search(

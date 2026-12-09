@@ -59,6 +59,7 @@ dev = [
 # Test
 
 [tool.pytest.ini_options]
+markers = ["external_models: calls a hosted embedding or reranking model"]
 log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

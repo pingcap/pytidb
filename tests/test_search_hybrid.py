@@ -9,6 +9,9 @@ from pytidb.schema import TableModel, Field, DistanceMetric
 from pytidb.datatype import TEXT
 
 
+pytestmark = pytest.mark.external_models
+
+
 @pytest.fixture(scope="module")
 def hybrid_table(shared_client: TiDBClient):
     # Skip hybrid search tests if not connected to TiDB Serverless
