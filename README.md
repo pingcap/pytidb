@@ -81,6 +81,7 @@ from pytidb.embeddings import EmbeddingFunction
 # Set API key for embedding provider.
 tidb_client.configure_embedding_provider("openai", api_key=os.getenv("OPENAI_API_KEY"))
 
+
 class Chunk(TableModel):
     __tablename__ = "chunks"
 
@@ -91,17 +92,22 @@ class Chunk(TableModel):
     ).VectorField(source_field="text")  # 👈 Defines the vector field.
     user_id: int = Field()
 
+
 table = tidb_client.create_table(schema=Chunk, if_exists="skip")
 ```
 
 **Bulk insert data:**
 
 ```python
-table.bulk_insert([
-    Chunk(id=2, text="bar", user_id=2),   # 👈 The text field is embedded and saved to text_vec automatically.
-    Chunk(id=3, text="baz", user_id=3),
-    Chunk(id=4, text="qux", user_id=4),
-])
+table.bulk_insert(
+    [
+        Chunk(
+            id=2, text="bar", user_id=2
+        ),  # 👈 The text field is embedded and saved to text_vec automatically.
+        Chunk(id=3, text="baz", user_id=3),
+        Chunk(id=4, text="qux", user_id=4),
+    ]
+)
 ```
 
 ### 🔍 Search
@@ -112,7 +118,7 @@ Vector search finds the most relevant records based on **semantic similarity**, 
 
 ```python
 df = (
-  table.search("<query>")  # 👈 The query is embedded automatically.
+    table.search("<query>")  # 👈 The query is embedded automatically.
     .filter({"user_id": 2})
     .limit(2)
     .to_list()
@@ -127,11 +133,7 @@ See the [Vector Search example](https://github.com/pingcap/pytidb/blob/main/exam
 Full-text search tokenizes the query and finds the most relevant records by matching exact keywords.
 
 ```python
-df = (
-  table.search("<query>", search_type="fulltext")
-    .limit(2)
-    .to_pydantic()
-)
+df = table.search("<query>", search_type="fulltext").limit(2).to_pydantic()
 # Output: A list of pydantic model instances.
 ```
 
@@ -142,11 +144,7 @@ See the [Full-text Search example](https://github.com/pingcap/pytidb/blob/main/e
 Hybrid search combines **exact matching** from full-text search with **semantic understanding** from vector search, delivering more relevant and reliable results.
 
 ```python
-df = (
-  table.search("<query>", search_type="hybrid")
-    .limit(2)
-    .to_pandas()
-)
+df = table.search("<query>", search_type="hybrid").limit(2).to_pandas()
 # Output: A pandas DataFrame.
 ```
 
@@ -162,16 +160,19 @@ from pytidb.schema import TableModel, Field
 from pytidb.embeddings import EmbeddingFunction
 
 # Define a multi-modal embedding model.
-jina_embed_fn = EmbeddingFunction("jina_ai/jina-embeddings-v4")  # Using multi-modal embedding model.
+jina_embed_fn = EmbeddingFunction(
+    "jina_ai/jina-embeddings-v4"
+)  # Using multi-modal embedding model.
+
 
 class Pet(TableModel):
     __tablename__ = "pets"
     id: int = Field(primary_key=True)
     image_uri: str = Field()
     image_vec: list[float] = jina_embed_fn.VectorField(
-        source_field="image_uri",
-        source_type="image"
+        source_field="image_uri", source_type="image"
     )
+
 
 table = tidb_client.create_table(schema=Pet, if_exists="skip")
 
@@ -210,11 +211,13 @@ PyTiDB supports a variety of operators for flexible filtering:
 from pytidb import Session
 from pytidb.sql import select
 
+
 # Create a table to store user data:
 class User(TableModel):
     __tablename__ = "users"
     id: int = Field(primary_key=True)
     name: str = Field(max_length=20)
+
 
 # Use the db_engine from TiDBClient when creating a Session
 with Session(tidb_client.db_engine) as session:
@@ -232,7 +235,9 @@ PyTiDB supports transaction management, helping you avoid race conditions and en
 
 ```python
 with tidb_client.session() as session:
-    initial_total_balance = tidb_client.query("SELECT SUM(balance) FROM players").scalar()
+    initial_total_balance = tidb_client.query(
+        "SELECT SUM(balance) FROM players"
+    ).scalar()
 
     # Transfer 10 coins from player 1 to player 2
     tidb_client.execute("UPDATE players SET balance = balance - 10 WHERE id = 1")

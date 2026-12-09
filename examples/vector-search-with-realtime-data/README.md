@@ -193,12 +193,12 @@ Click the "⚙️ Settings" expander at the top to:
 
 ```python
 class Product(TableModel):
-    id: int                           # Primary key (auto-increment)
-    name: str                         # Product name
-    description: str                  # Product description
-    description_vec: list[float]      # Auto-generated embedding vector
-    category: str                     # Product category
-    price: float                      # Product price
+    id: int  # Primary key (auto-increment)
+    name: str  # Product name
+    description: str  # Product description
+    description_vec: list[float]  # Auto-generated embedding vector
+    category: str  # Product category
+    price: float  # Product price
 ```
 
 ### Vector Search Query
@@ -207,9 +207,9 @@ The application uses TiDB's vector search with distance threshold:
 
 ```python
 results = (
-    table.search(user_profile)              # Search using user profile as query
-    .distance_threshold(distance_threshold) # Filter by similarity
-    .limit(5)                               # Return top 5 results
+    table.search(user_profile)  # Search using user profile as query
+    .distance_threshold(distance_threshold)  # Filter by similarity
+    .limit(5)  # Return top 5 results
     .to_list()
 )
 ```

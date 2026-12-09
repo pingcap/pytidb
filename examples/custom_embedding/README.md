@@ -123,9 +123,9 @@ Then, instantiate the **BGEM3EmbeddingFunction**:
 from custom_embedding import BGEM3EmbeddingFunction
 
 bge_m3 = BGEM3EmbeddingFunction(
-    model_name='BAAI/bge-m3',  # The model will be download and load from HuggingFace Hub with the name.
-    device='cpu', # Specify the device to use, e.g., 'cpu' or 'cuda:0'
-    use_fp16=False # Specify whether to use half-precision for faster inference
+    model_name="BAAI/bge-m3",  # The model will be download and load from HuggingFace Hub with the name.
+    device="cpu",  # Specify the device to use, e.g., 'cpu' or 'cuda:0'
+    use_fp16=False,  # Specify whether to use half-precision for faster inference
 )
 ```
 
@@ -147,7 +147,7 @@ If you run out of GPU memory, force CPU usage and disable FP16:
 ```python
 embed_func = BGEM3EmbeddingFunction(
     use_fp16=False,  # Disable FP16
-    device="cpu"     # Force CPU usage
+    device="cpu",  # Force CPU usage
 )
 ```
 
