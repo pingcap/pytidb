@@ -1,9 +1,10 @@
-from sqlalchemy.sql.ddl import SchemaGenerator, SchemaDropper, CreateIndex
-from sqlalchemy.sql import elements, functions, operators
 from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql import elements, functions, operators
+from sqlalchemy.sql.ddl import CreateIndex, SchemaDropper, SchemaGenerator
 
-from pytidb.orm.indexes import VectorIndex, FullTextIndex
+from pytidb.orm.indexes import FullTextIndex, VectorIndex
 from pytidb.utils import TIDB_SERVERLESS_HOST_PATTERN
+
 from ..tiflash_replica import SetTiFlashReplica, TiFlashReplica
 
 
@@ -14,7 +15,7 @@ class TiDBSchemaGenerator(SchemaGenerator):
         with self.with_ddl_events(index):
             # Notice: Self-managed TiDB 8.5.0 does not support the ADD_COLUMNAR_REPLICA_ON_DEMAND parameter
             # in CREATE VECTOR/FULLTEXT INDEX statements, so TiFlash replicas need to be created manually.
-            if isinstance(index, VectorIndex) or isinstance(index, FullTextIndex):
+            if isinstance(index, (VectorIndex, FullTextIndex)):
                 index.is_tidb_serverless = TIDB_SERVERLESS_HOST_PATTERN.match(
                     self.connection.engine.url.host
                 )
@@ -79,14 +80,14 @@ def compile_create_index(create, compiler, **kw):
     if index.unique:
         text += "UNIQUE "
 
-    index_prefix = index.kwargs.get("%s_prefix" % compiler.dialect.name, None)
+    index_prefix = index.kwargs.get(f"{compiler.dialect.name}_prefix")
     if index_prefix:
         text += index_prefix + " "
 
     text += "INDEX "
     if create.if_not_exists:
         text += "IF NOT EXISTS "
-    text += "%s ON %s " % (name, table)
+    text += f"{name} ON {table} "
 
     length = index.dialect_options[compiler.dialect.name]["length"]
     if length is not None:
@@ -96,32 +97,28 @@ def compile_create_index(create, compiler, **kw):
             # index
             columns = ", ".join(
                 (
-                    "%s(%d)" % (expr, length[col.name])
+                    f"{expr}({length[col.name]:d})"
                     if col.name in length
-                    else (
-                        "%s(%d)" % (expr, length[expr])
-                        if expr in length
-                        else "%s" % expr
-                    )
+                    else (f"{expr}({length[expr]:d})" if expr in length else expr)
                 )
                 for col, expr in zip(index.expressions, columns)
             )
         else:
             # or can be an integer value specifying the same
             # prefix length for all columns of the index
-            columns = ", ".join("%s(%d)" % (col, length) for col in columns)
+            columns = ", ".join(f"{col}({length:d})" for col in columns)
     else:
         columns = ", ".join(columns)
 
-    text += "(%s)" % columns
+    text += f"({columns})"
 
     parser = index.dialect_options[compiler.dialect.name]["with_parser"]
     if parser is not None:
-        text += " WITH PARSER %s" % (parser,)
+        text += f" WITH PARSER {parser}"
 
     using = index.dialect_options[compiler.dialect.name]["using"]
     if using is not None:
-        text += " USING %s" % (using)
+        text += f" USING {using}"
 
     if (
         hasattr(index, "ensure_columnar_replica")

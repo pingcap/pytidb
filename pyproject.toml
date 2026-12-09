@@ -20,8 +20,12 @@ tidb-mcp-server = "pytidb.ext.mcp:main"
 
 [project.optional-dependencies]
 mcp = [
-    "mcp[cli]>=1.26.0",
-    "mcp>=1.26.0",
+    # mcp 2.x removed mcp.server.fastmcp, which the server imports.
+    "mcp[cli]>=1.26.0,<2",
+    "mcp>=1.26.0,<2",
+    # Imported by pytidb.ext.mcp directly; do not rely on them arriving transitively.
+    "click>=8.0",
+    "python-dotenv>=1.0",
 ]
 pandas = [
     "pandas"
@@ -34,7 +38,7 @@ models = [
 [dependency-groups]
 dev = [
     "uv>=0.6.8",
-    "ruff==0.11.0",
+    "ruff==0.17.6",
     "pre-commit>=3,<4",
     "pytest>=7,<8",
     "pytest-asyncio>=0.23.0,<0.24",
@@ -46,8 +50,8 @@ dev = [
     "notebook>=7.3.3",
     "pip>=25.0.1",
     "mypy>=1.15.0",
-    "mcp[cli]>=1.26.0",
-    "mcp>=1.26.0",
+    "mcp[cli]>=1.26.0,<2",
+    "mcp>=1.26.0,<2",
     "pillow",
     "boto3>=1.39.9",
 ]
@@ -55,6 +59,7 @@ dev = [
 # Test
 
 [tool.pytest.ini_options]
+markers = ["external_models: calls a hosted embedding or reranking model"]
 log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

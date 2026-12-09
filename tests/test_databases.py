@@ -1,6 +1,8 @@
 import os
-import pytest
 import uuid
+
+import pytest
+from sqlalchemy.exc import DBAPIError
 
 from pytidb.client import TiDBClient
 
@@ -18,7 +20,7 @@ def test_manage_database(shared_client: TiDBClient):
 
     # create database.
     shared_client.create_database(test_db)
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError, match="(?i)database exists"):
         shared_client.create_database(test_db)  # Already exists, raise error.
     shared_client.create_database(test_db, if_exists="skip")  # Skip, no error.
     assert shared_client.has_database(test_db)
@@ -46,7 +48,7 @@ def test_create_database_with_ensure(shared_client: TiDBClient):
     }
 
     # Without ensure_db, raise an error because the database does not exist.
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError, match="(?i)Unknown database"):
         client = TiDBClient.connect(**common_kwargs)
         client.query("SELECT 1")
 

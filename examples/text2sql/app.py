@@ -1,12 +1,12 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
 import os
 
 import dotenv
-from openai import OpenAI
 import streamlit as st
-from pytidb import TiDBClient
+from openai import OpenAI, OpenAIError
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
+
+from pytidb import TiDBClient
 
 dotenv.load_dotenv()
 
@@ -22,7 +22,7 @@ with st.sidebar:
     st.markdown("# Text2SQL")
     st.markdown(
         "## How to use\n"
-        "1. Enter your [OpenAI API key](https://platform.openai.com/account/api-keys) below 🔑\n"  # noqa: E501
+        "1. Enter your [OpenAI API key](https://platform.openai.com/account/api-keys) below 🔑\n"
         "2. Enter your [TiDB Cloud](https://tidbcloud.com) database connection URL below 🔗\n"
         "3. Ask a question in the right chat box 🤖\n"
     )
@@ -33,7 +33,7 @@ with st.sidebar:
         "OpenAI API Key",
         type="password",
         placeholder="Paste your OpenAI API key here (sk-...)",
-        help="You can get your API key from https://platform.openai.com/account/api-keys.",  # noqa: E501
+        help="You can get your API key from https://platform.openai.com/account/api-keys.",
         value=os.environ.get("OPENAI_API_KEY", None)
         or st.session_state.get("OPENAI_API_KEY", ""),
     )
@@ -44,8 +44,7 @@ with st.sidebar:
         autocomplete="off",
         help="You can get your database URL from https://tidbcloud.com",
         value=os.environ.get("DATABASE_URL", None)
-        or "mysql+pymysql://root@localhost:4000/test"
-        or st.session_state.get("DATABASE_URL", ""),
+        or "mysql+pymysql://root@localhost:4000/test",
     )
     st.session_state["OPENAI_API_KEY"] = openai_api_key_input
     st.session_state["DATABASE_URL"] = database_url_input
@@ -130,7 +129,7 @@ def on_submit():
                 .message.content
             )
             st.session_state.generated.append(answer)
-        except Exception as e:
+        except (OpenAIError, SQLAlchemyError) as e:
             st.session_state.generated.append(f"Error: {e}")
 
 

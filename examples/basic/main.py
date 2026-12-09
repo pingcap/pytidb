@@ -1,10 +1,10 @@
 import os
+
 import dotenv
 
 from pytidb import TiDBClient
-from pytidb.schema import TableModel, Field, VectorField
 from pytidb.datatype import JSON, TEXT
-
+from pytidb.schema import Field, TableModel, VectorField
 
 # Load environment variables
 dotenv.load_dotenv()

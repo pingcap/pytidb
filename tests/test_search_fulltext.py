@@ -1,10 +1,11 @@
 import os
+
 import pytest
 
-from pytidb import TiDBClient, Table
+from pytidb import Table, TiDBClient
 from pytidb.rerankers import Reranker
 from pytidb.rerankers.base import BaseReranker
-from pytidb.schema import TableModel, Field, FullTextField
+from pytidb.schema import Field, FullTextField, TableModel
 
 
 @pytest.fixture(scope="module")
@@ -93,6 +94,7 @@ def reranker():
     )
 
 
+@pytest.mark.external_models
 def test_rerank(text_table: Table, reranker: BaseReranker):
     reranked_results = (
         text_table.search(

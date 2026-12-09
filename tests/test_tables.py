@@ -1,7 +1,8 @@
 import pytest
+from sqlalchemy.exc import DBAPIError
+
 from pytidb.client import TiDBClient
-from pytidb.schema import TableModel
-from pytidb.schema import Field
+from pytidb.schema import Field, TableModel
 
 
 def test_create_table(isolated_client: TiDBClient):
@@ -19,7 +20,7 @@ def test_create_table(isolated_client: TiDBClient):
     tables = isolated_client.list_tables()
     assert test_table_name in tables
 
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError, match="(?i)already exists"):
         isolated_client.create_table(schema=TestCreateTable, if_exists="raise")
 
     # if_exists=skip
@@ -112,7 +113,7 @@ def test_drop_table(isolated_client: TiDBClient):
     assert not isolated_client.has_table(test_table_name)
 
     # Test drop_table on non-existent table with if_not_exists="raise" should raise exception
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError, match="(?i)Unknown table"):
         isolated_client.drop_table(test_table_name, if_not_exists="raise")
 
     # Test drop_table on non-existent table with if_not_exists="skip" should not raise exception

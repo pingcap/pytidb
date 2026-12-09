@@ -1,21 +1,24 @@
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import List, Literal, Optional, Type, Generator
+from typing import Literal
 
-from pydantic import PrivateAttr
 import sqlalchemy
+from pydantic import PrivateAttr
 from sqlalchemy import (
     Executable,
+    Result,
     SelectBase,
     text,
-    Result,
 )
 from sqlalchemy.engine import Engine, create_engine
-from sqlalchemy.orm import Session, DeclarativeMeta
+from sqlalchemy.orm import DeclarativeMeta, Session
 
-from pytidb.orm.variables import EMBED_PROVIDER_API_KEY_VARS
 from pytidb.base import default_registry
 from pytidb.databases import create_database, database_exists
+from pytidb.logger import logger
+from pytidb.orm.variables import EMBED_PROVIDER_API_KEY_VARS
+from pytidb.result import SQLExecuteResult, SQLQueryResult
 from pytidb.schema import TableModel
 from pytidb.table import Table
 from pytidb.utils import (
@@ -23,9 +26,6 @@ from pytidb.utils import (
     build_tidb_connection_url,
     create_engine_without_db,
 )
-from pytidb.logger import logger
-from pytidb.result import SQLExecuteResult, SQLQueryResult
-
 
 SESSION = ContextVar[Session | None]("session", default=None)
 
@@ -48,16 +48,16 @@ class TiDBClient:
     @classmethod
     def connect(
         cls,
-        url: Optional[str] = None,
+        url: str | None = None,
         *,
-        host: Optional[str] = "localhost",
-        port: Optional[int] = 4000,
-        username: Optional[str] = "root",
-        password: Optional[str] = "",
-        database: Optional[str] = "test",
-        enable_ssl: Optional[bool] = None,
-        ensure_db: Optional[bool] = False,
-        debug: Optional[bool] = None,
+        host: str | None = "localhost",
+        port: int | None = 4000,
+        username: str | None = "root",
+        password: str | None = "",
+        database: str | None = "test",
+        enable_ssl: bool | None = None,
+        ensure_db: bool | None = False,
+        debug: bool | None = None,
         **kwargs,
     ) -> "TiDBClient":
         if url is None:
@@ -115,7 +115,7 @@ class TiDBClient:
     # Database Management API
 
     def create_database(
-        self, name: str, if_exists: Optional[Literal["raise", "skip"]] = "raise"
+        self, name: str, if_exists: Literal["raise", "skip"] | None = "raise"
     ):
         return create_database(self._db_engine, name, if_exists=if_exists)
 
@@ -125,7 +125,7 @@ class TiDBClient:
             stmt = text(f"DROP DATABASE IF EXISTS {db_name};")
             return conn.execute(stmt)
 
-    def list_databases(self) -> List[str]:
+    def list_databases(self) -> list[str]:
         stmt = text("SHOW DATABASES;")
         with self._db_engine.connect() as conn:
             result = conn.execute(stmt)
@@ -134,7 +134,7 @@ class TiDBClient:
     def has_database(self, name: str) -> bool:
         return database_exists(self._db_engine, name)
 
-    def current_database(self) -> Optional[str]:
+    def current_database(self) -> str | None:
         """Get the current database name.
 
         Returns:
@@ -145,7 +145,7 @@ class TiDBClient:
             result = conn.execute(stmt)
             return result.scalar()
 
-    def use_database(self, database: str, *, ensure_db: Optional[bool] = False) -> None:
+    def use_database(self, database: str, *, ensure_db: bool | None = False) -> None:
         """Switch to a different database.
 
         This method provides the same experience as if the database was specified
@@ -192,8 +192,8 @@ class TiDBClient:
     def create_table(
         self,
         *,
-        schema: Optional[Type[TableModel]] = None,
-        if_exists: Optional[Literal["raise", "overwrite", "skip"]] = "raise",
+        schema: type[TableModel] | None = None,
+        if_exists: Literal["raise", "overwrite", "skip"] | None = "raise",
     ) -> Table:
         if if_exists == "raise":
             table = Table(schema=schema, client=self).create(if_exists="raise")
@@ -206,13 +206,13 @@ class TiDBClient:
             raise ValueError(f"Invalid if_exists value: {if_exists}")
         return table
 
-    def _get_table_model(self, table_name: str) -> Optional[Type[DeclarativeMeta]]:
+    def _get_table_model(self, table_name: str) -> type[DeclarativeMeta] | None:
         for m in default_registry.mappers:
             if m.persist_selectable.name == table_name:
                 return m.class_
         return None
 
-    def open_table(self, table_name: str) -> Optional[Table]:
+    def open_table(self, table_name: str) -> Table | None:
         # If the table in the mapper registry.
         table_model = self._get_table_model(table_name)
         if table_model is not None:
@@ -221,7 +221,7 @@ class TiDBClient:
 
         return None
 
-    def list_tables(self) -> List[str]:
+    def list_tables(self) -> list[str]:
         stmt = text("SHOW TABLES;")
         with self._db_engine.connect() as conn:
             result = conn.execute(stmt)
@@ -233,7 +233,7 @@ class TiDBClient:
     def drop_table(
         self,
         table_name: str,
-        if_not_exists: Optional[Literal["raise", "skip"]] = "raise",
+        if_not_exists: Literal["raise", "skip"] | None = "raise",
     ):
         if if_not_exists not in ["raise", "skip"]:
             raise ValueError(f"Invalid if_not_exists value: {if_not_exists}")
@@ -245,8 +245,8 @@ class TiDBClient:
     def execute(
         self,
         sql: str | Executable,
-        params: Optional[dict] = None,
-        raise_error: Optional[bool] = False,
+        params: dict | None = None,
+        raise_error: bool | None = False,
     ) -> SQLExecuteResult:
         try:
             with self.session() as session:
@@ -258,14 +258,14 @@ class TiDBClient:
                 return SQLExecuteResult(rowcount=result.rowcount, success=True)
         except Exception as e:
             if raise_error:
-                raise e
-            logger.error(f"Failed to execute SQL: {str(e)}")
+                raise
+            logger.error(f"Failed to execute SQL: {e!s}")
             return SQLExecuteResult(rowcount=0, success=False, message=str(e))
 
     def query(
         self,
         sql: str | SelectBase,
-        params: Optional[dict] = None,
+        params: dict | None = None,
     ) -> SQLQueryResult:
         with self.session() as session:
             if isinstance(sql, str):
@@ -278,7 +278,7 @@ class TiDBClient:
     def configure_embedding_provider(
         self, provider: str, api_key: str
     ) -> SQLExecuteResult:
-        if provider not in EMBED_PROVIDER_API_KEY_VARS.keys():
+        if provider not in EMBED_PROVIDER_API_KEY_VARS:
             raise ValueError(
                 f"Unsupported configure api key for embedding provider: {provider}"
             )
@@ -291,7 +291,7 @@ class TiDBClient:
 
     @contextmanager
     def session(
-        self, *, provided_session: Optional[Session] = None, **kwargs
+        self, *, provided_session: Session | None = None, **kwargs
     ) -> Generator[Session, None, None]:
         if provided_session is not None:
             session = provided_session
@@ -313,9 +313,9 @@ class TiDBClient:
             yield session
             if is_local_session:
                 session.commit()
-        except Exception as e:
+        except Exception:
             session.rollback()
-            raise e
+            raise
         finally:
             if is_local_session:
                 session.close()

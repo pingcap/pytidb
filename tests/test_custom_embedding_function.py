@@ -1,6 +1,6 @@
 import hashlib
-from typing import Any, Optional, List
 from pathlib import Path
+from typing import Any
 
 from pytidb.embeddings.base import BaseEmbeddingFunction, EmbeddingSourceType
 
@@ -16,7 +16,7 @@ class CustomEmbeddingFunction(BaseEmbeddingFunction):
     ):
         super().__init__(model_name=model_name, dimensions=dimensions, **kwargs)
 
-    def _text_to_embedding(self, text: str) -> List[float]:
+    def _text_to_embedding(self, text: str) -> list[float]:
         """
         Convert text to embedding using a deterministic hash-based approach.
         """
@@ -50,11 +50,11 @@ class CustomEmbeddingFunction(BaseEmbeddingFunction):
             return f"image_{image_input}"
         else:
             # Fallback to string representation
-            return f"image_{str(image_input)}"
+            return f"image_{image_input!s}"
 
     def _get_embedding(
-        self, query: Any, source_type: Optional[EmbeddingSourceType] = "text", **kwargs
-    ) -> List[float]:
+        self, query: Any, source_type: EmbeddingSourceType | None = "text", **kwargs
+    ) -> list[float]:
         if source_type == "text":
             text_input = str(query)
         elif source_type == "image":
@@ -65,21 +65,21 @@ class CustomEmbeddingFunction(BaseEmbeddingFunction):
         return self._text_to_embedding(text_input)
 
     def get_query_embedding(
-        self, query: Any, source_type: Optional[EmbeddingSourceType] = "text", **kwargs
-    ) -> List[float]:
+        self, query: Any, source_type: EmbeddingSourceType | None = "text", **kwargs
+    ) -> list[float]:
         return self._get_embedding(query, source_type, **kwargs)
 
     def get_source_embedding(
-        self, source: Any, source_type: Optional[EmbeddingSourceType] = "text", **kwargs
-    ) -> List[float]:
+        self, source: Any, source_type: EmbeddingSourceType | None = "text", **kwargs
+    ) -> list[float]:
         return self._get_embedding(source, source_type, **kwargs)
 
     def get_source_embeddings(
         self,
-        sources: List[Any],
-        source_type: Optional[EmbeddingSourceType] = "text",
+        sources: list[Any],
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
-    ) -> List[List[float]]:
+    ) -> list[list[float]]:
         """
         Get embeddings for multiple source field values.
         """

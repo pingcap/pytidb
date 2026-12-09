@@ -1,4 +1,3 @@
-from typing import List, Dict
 import pytest
 from sqlalchemy import Row
 
@@ -18,9 +17,9 @@ class RRFFusionTestCase:
     def __init__(
         self,
         name: str,
-        vs_rows: List[Dict],
-        fts_rows: List[Dict],
-        expected: List[Dict],
+        vs_rows: list[dict],
+        fts_rows: list[dict],
+        expected: list[dict],
     ):
         self.name = name
         self.vs_rows = vs_rows
@@ -115,9 +114,9 @@ class WeightedFusionTestCase:
     def __init__(
         self,
         name: str,
-        vs_rows: List[Dict],
-        fts_rows: List[Dict],
-        expected: List[Dict],
+        vs_rows: list[dict],
+        fts_rows: list[dict],
+        expected: list[dict],
         vs_metric: DistanceMetric = DistanceMetric.L2,
         vs_weight: float = 0.5,
         fts_weight: float = 0.5,

@@ -1,7 +1,7 @@
+import logging
 from typing import Literal
 
 import click
-import logging
 
 from pytidb.ext.mcp.server import create_mcp_server, log
 

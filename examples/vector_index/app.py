@@ -1,19 +1,19 @@
-#!/usr/bin/env python3
 import os
 import random
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import dotenv
+import pandas as pd
 import sqlparse
 import streamlit as st
-import pandas as pd
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from pytidb import Table, TiDBClient
-from pytidb.schema import TableModel, Field, Column
+from pytidb.datatype import VECTOR
 from pytidb.orm.indexes import VectorIndex
 from pytidb.orm.tiflash_replica import TiFlashReplica
-from pytidb.datatype import VECTOR
+from pytidb.schema import Column, Field, TableModel
 
 dotenv.load_dotenv()
 
@@ -75,7 +75,7 @@ def connect_to_tidb() -> TiDBClient:
         )
         return db
     except Exception as e:
-        st.error(f"Failed to connect to TiDB: {str(e)}")
+        st.error(f"Failed to connect to TiDB: {e!s}")
         st.stop()
         raise
 
@@ -99,7 +99,7 @@ def setup_table(db: TiDBClient) -> Table:
             table = db.create_table(schema=Chunk, if_exists="overwrite")
         return table
     except Exception as e:
-        st.error(f"Failed to create table: {str(e)}")
+        st.error(f"Failed to create table: {e!s}")
         st.stop()
         raise
 
@@ -118,7 +118,7 @@ def _random_text(doc_id: int) -> str:
     return f"Document {doc_id}: " + " ".join(words) + "."
 
 
-def _generate_chunks(n: int, start_id: int = 1) -> List[Dict[str, Any]]:
+def _generate_chunks(n: int, start_id: int = 1) -> list[dict[str, Any]]:
     """Generate chunk dicts (id, text, text_vec) with random 3-dim vectors."""
     chunks = []
     for i in range(n):
@@ -164,19 +164,17 @@ def load_initial_data(table: Table) -> None:
         progress_bar.empty()
     except Exception as e:
         progress_bar.empty()
-        st.error(f"Failed to load initial data: {str(e)}")
+        st.error(f"Failed to load initial data: {e!s}")
         raise
 
 
-def _parse_vector(s: str) -> Optional[List[float]]:
+def _parse_vector(s: str) -> list[float] | None:
     """Parse '[a,b,c]' or 'a,b,c' into list of 3 floats."""
     s = s.strip()
     if not s:
         return None
-    if s.startswith("["):
-        s = s[1:]
-    if s.endswith("]"):
-        s = s[:-1]
+    s = s.removeprefix("[")
+    s = s.removesuffix("]")
     parts = [x.strip() for x in s.split(",")]
     if len(parts) != VECTOR_DIM:
         return None
@@ -188,10 +186,10 @@ def _parse_vector(s: str) -> Optional[List[float]]:
 
 def perform_search(
     table: Table,
-    query_vector: List[float],
+    query_vector: list[float],
     query_limit: int,
     distance_threshold: float,
-) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+) -> tuple[list[dict[str, Any]], str | None]:
     """Run vector search by query vector and return (results, compiled_sql)."""
     try:
         search_query = (
@@ -204,13 +202,13 @@ def perform_search(
         compiled_sql = search_query.compiled_vector_query_sql()
         results = search_query.to_list()
         return results, compiled_sql
-    except Exception as e:
-        st.error(f"Failed to perform vector search: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to perform vector search: {e!s}")
         return [], None
 
 
 def display_search_results(
-    results: List[Dict[str, Any]], query_vector: List[float]
+    results: list[dict[str, Any]], query_vector: list[float]
 ) -> None:
     if not results:
         st.info("No results found for your query.")
@@ -232,7 +230,7 @@ def _format_sql(sql: str) -> str:
     return sqlparse.format(sql.strip(), reindent=True, keyword_case="upper")
 
 
-def display_sql_and_plan(db: TiDBClient, compiled_sql: Optional[str]) -> None:
+def display_sql_and_plan(db: TiDBClient, compiled_sql: str | None) -> None:
     if not compiled_sql or not compiled_sql.strip():
         return
 
@@ -263,8 +261,8 @@ def display_sql_and_plan(db: TiDBClient, compiled_sql: Optional[str]) -> None:
                 )
             else:
                 st.info("No plan rows returned.")
-        except Exception as e:
-            st.error(f"Failed to run EXPLAIN ANALYZE: {str(e)}")
+        except SQLAlchemyError as e:
+            st.error(f"Failed to run EXPLAIN ANALYZE: {e!s}")
 
 
 def setup() -> None:
@@ -281,9 +279,10 @@ def setup() -> None:
     if table.rows() == 0 and not st.session_state.initial_data_loaded:
         try:
             load_initial_data(table)
-        except Exception:
-            st.session_state.initial_data_loaded = True
-            st.rerun()
+        except IntegrityError as exc:
+            # Another session may have inserted the same sample rows.
+            if exc.orig.args[0] != 1062:
+                raise
         st.session_state.initial_data_loaded = True
         st.rerun()
 
@@ -335,7 +334,7 @@ After each search you can see the **executed SQL** and **EXPLAIN ANALYZE** plan.
                     st.badge(
                         "Not built yet", icon=":material/schedule:", color="orange"
                     )
-            except Exception:
+            except SQLAlchemyError:
                 st.badge("Unknown", color="gray")
 
         if table is not None:
@@ -359,7 +358,7 @@ After each search you can see the **executed SQL** and **EXPLAIN ANALYZE** plan.
                             icon=":material/schedule:",
                             color="orange",
                         )
-            except Exception:
+            except SQLAlchemyError:
                 st.markdown("#### TiFlash replica")
                 st.caption("Unknown")
 

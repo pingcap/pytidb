@@ -1,11 +1,13 @@
 from pathlib import Path
-from typing import Optional
+
 import pytest
 
 from pytidb import TiDBClient
-from pytidb.schema import TableModel, Field
-from pytidb.table import Table
 from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Field, TableModel
+from pytidb.table import Table
+
+pytestmark = pytest.mark.external_models
 
 
 pet_images_dir = Path("./tests/fixtures/pet_images")
@@ -51,8 +53,8 @@ def pet_table(shared_client: TiDBClient, image_embed: EmbeddingFunction):
         id: int = Field(primary_key=True)
         nickname: str
         breed: str
-        image_uri: Optional[str] = Field(default=None)
-        image_vec: Optional[list[float]] = image_embed.VectorField(
+        image_uri: str | None = Field(default=None)
+        image_vec: list[float] | None = image_embed.VectorField(
             distance_metric="l2",
             source_field="image_uri",
             source_type="image",  # Configure the source field as image.

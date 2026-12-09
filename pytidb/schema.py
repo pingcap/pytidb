@@ -1,48 +1,63 @@
-from typing import Any, Literal, Optional, TYPE_CHECKING, List, TypedDict, Union
 import json
+from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict
 
 from pydantic import BaseModel
 from sqlalchemy import Column, Computed, Index
-from sqlmodel import SQLModel, Field, Relationship
+from sqlmodel import Field, Relationship, SQLModel
 from sqlmodel.main import FieldInfo, RelationshipInfo, SQLModelMetaclass
 
-from pytidb.sql import func
-from pytidb.orm.types import TEXT, VECTOR
-from pytidb.orm.indexes import VectorIndex, FullTextIndex, VectorIndexAlgorithm
-from pytidb.orm.tiflash_replica import TiFlashReplica
 from pytidb.orm.distance_metric import DistanceMetric, validate_distance_metric
-
+from pytidb.orm.indexes import FullTextIndex, VectorIndex, VectorIndexAlgorithm
+from pytidb.orm.tiflash_replica import TiFlashReplica
+from pytidb.orm.types import TEXT, VECTOR
+from pytidb.sql import func
 
 if TYPE_CHECKING:
     from pytidb.embeddings.base import BaseEmbeddingFunction, EmbeddingSourceType
 
 
-# Common objects.
-DistanceMetric = DistanceMetric
-validate_distance_metric = validate_distance_metric
-VectorDataType = List[float]
+__all__ = [
+    "TEXT",
+    "VECTOR",
+    "BaseModel",
+    "Column",
+    "ColumnInfo",
+    "Computed",
+    "DistanceMetric",
+    "Field",
+    "FieldInfo",
+    "FullTextField",
+    "FullTextIndex",
+    "Index",
+    "IndexType",
+    "QueryBundle",
+    "Relationship",
+    "RelationshipInfo",
+    "SQLModel",
+    "SQLModelMetaclass",
+    "TableModel",
+    "TableModelMeta",
+    "TiFlashReplica",
+    "VectorDataType",
+    "VectorField",
+    "VectorIndex",
+    "VectorIndexAlgorithm",
+    "func",
+    "validate_distance_metric",
+]
+
+VectorDataType = list[float]
 IndexType = Literal["vector", "fulltext", "scalar"]
 
 
 class QueryBundle(TypedDict):
-    query: Optional[Any]
-    query_vector: Optional[VectorDataType]
+    query: Any | None
+    query_vector: VectorDataType | None
 
 
 class ColumnInfo(BaseModel):
     column_name: str
     column_type: str
-
-
-# SQLAlchemy objects.
-Column = Column
-Index = Index
-VectorIndex = VectorIndex
-FullTextIndex = FullTextIndex
-TiFlashReplica = TiFlashReplica
-
-
-# SQL Model objects.
 
 
 class TableModelMeta(SQLModelMetaclass):
@@ -56,20 +71,14 @@ class TableModel(SQLModel, metaclass=TableModelMeta):
     pass
 
 
-Field = Field
-Relationship = Relationship
-FieldInfo = FieldInfo
-RelationshipInfo = RelationshipInfo
-
-
 def VectorField(
     dimensions: int,
-    source_field: Optional[str] = None,
+    source_field: str | None = None,
     embed_fn: Optional["BaseEmbeddingFunction"] = None,
     source_type: "EmbeddingSourceType" = "text",
-    index: Optional[bool] = None,
-    distance_metric: Optional[Union[DistanceMetric, str]] = DistanceMetric.COSINE,
-    algorithm: Optional[VectorIndexAlgorithm] = "HNSW",
+    index: bool | None = None,
+    distance_metric: DistanceMetric | str | None = DistanceMetric.COSINE,
+    algorithm: VectorIndexAlgorithm | None = "HNSW",
     **kwargs,
 ):
     # Notice: Currently, only L2 and COSINE distance metrics support indexing.
@@ -126,8 +135,8 @@ def VectorField(
 
 
 def FullTextField(
-    index: Optional[bool] = True,
-    fts_parser: Optional[str] = "MULTILINGUAL",
+    index: bool | None = True,
+    fts_parser: str | None = "MULTILINGUAL",
     **kwargs,
 ):
     sa_column = kwargs.pop("sa_column", Column(TEXT))

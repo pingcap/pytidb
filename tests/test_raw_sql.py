@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from sqlalchemy import insert
 
 from pytidb import TiDBClient
-from pytidb.schema import TableModel, Field
+from pytidb.schema import Field, TableModel
 from pytidb.sql import select
 
 

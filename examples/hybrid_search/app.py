@@ -1,12 +1,13 @@
 import os
+from typing import ClassVar
 
 import dotenv
 import streamlit as st
 
 from pytidb import TiDBClient
-from pytidb.schema import FullTextField, TableModel, Field
 from pytidb.embeddings import EmbeddingFunction
 from pytidb.rerankers import Reranker
+from pytidb.schema import Field, FullTextField, TableModel
 
 # Load environment variables.
 dotenv.load_dotenv()
@@ -49,7 +50,7 @@ else:
 # Define table schema.
 class Document(TableModel):
     __tablename__ = "documents"
-    __table_args__ = {"extend_existing": True}
+    __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
     id: int = Field(primary_key=True)
     text: str = FullTextField()

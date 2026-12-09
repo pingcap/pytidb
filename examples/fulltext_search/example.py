@@ -1,10 +1,11 @@
-import os
-import dotenv
 import json
+import os
+from typing import ClassVar
+
+import dotenv
 
 from pytidb import TiDBClient
-from pytidb.schema import FullTextField, TableModel, Field
-
+from pytidb.schema import Field, FullTextField, TableModel
 
 # Load environment variables
 dotenv.load_dotenv()
@@ -27,7 +28,7 @@ print("=== CREATE TABLE ===")
 
 class Item(TableModel):
     __tablename__ = "items"
-    __table_args__ = {"extend_existing": True}
+    __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
     id: int = Field(primary_key=True)
     title: str = FullTextField()

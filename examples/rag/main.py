@@ -1,13 +1,14 @@
 import os
-import dotenv
+from typing import ClassVar
 
+import dotenv
 import litellm
-from litellm import completion
 import streamlit as st
+from litellm import completion
 
 from pytidb import TiDBClient
-from pytidb.schema import TableModel, Field
 from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Field, TableModel
 
 dotenv.load_dotenv()
 litellm.drop_params = True
@@ -50,7 +51,7 @@ text_embed = EmbeddingFunction(EMBEDDING_MODEL)
 class Chunk(TableModel):
     __tablename__ = "chunks"
     # Notice: Avoid table already defined error when streamlit rerun the script.
-    __table_args__ = {"extend_existing": True}
+    __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
     id: int = Field(primary_key=True)
     text: str = Field()

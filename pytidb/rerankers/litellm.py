@@ -1,14 +1,13 @@
 from pytidb.rerankers.base import BaseReranker, RerankResult
-from typing import List, Optional
 
 
 class LiteLLMReranker(BaseReranker):
     def __init__(
         self,
         model_name: str,
-        api_key: Optional[str] = None,
-        api_base: Optional[str] = None,
-        timeout: Optional[int] = None,
+        api_key: str | None = None,
+        api_base: str | None = None,
+        timeout: int | None = None,
     ):
         self.model_name = model_name
         self.api_key = api_key
@@ -16,14 +15,14 @@ class LiteLLMReranker(BaseReranker):
         self.timeout = timeout
 
     def rerank(
-        self, query: str, documents: List[str], top_n: Optional[int] = None
-    ) -> List[RerankResult]:
+        self, query: str, documents: list[str], top_n: int | None = None
+    ) -> list[RerankResult]:
         try:
             from litellm import rerank
-        except Exception:
+        except ImportError as exc:
             raise ImportError(
                 "Failed to import litellm, please install it with `pip install pytidb[models]` or `pip install litellm`"
-            )
+            ) from exc
 
         res = rerank(
             model=self.model_name,

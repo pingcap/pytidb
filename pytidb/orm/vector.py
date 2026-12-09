@@ -1,4 +1,3 @@
-from typing import Optional, Union, List
 import numpy as np
 import sqlalchemy
 from sqlalchemy.dialects.mysql.base import ischema_names
@@ -8,7 +7,7 @@ MAX_DIM = 16000
 MIN_DIM = 1
 
 # Define the vector data type
-VectorDataType = Union[np.ndarray, List[float]]
+VectorDataType = np.ndarray | list[float]
 
 
 class VECTOR(sqlalchemy.types.UserDefinedType):
@@ -16,11 +15,11 @@ class VECTOR(sqlalchemy.types.UserDefinedType):
     Represents a vector column type in TiDB.
     """
 
-    dim: Optional[int]
+    dim: int | None
 
     cache_ok = True
 
-    def __init__(self, dim: Optional[int] = None):
+    def __init__(self, dim: int | None = None):
         if dim is not None and not isinstance(dim, int):
             raise ValueError("expected dimension to be an integer or None")
 

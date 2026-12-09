@@ -5,14 +5,14 @@ Utility functions for embedding processing, including base64 conversion and imag
 import base64
 import io
 from pathlib import Path
-from typing import Optional, TYPE_CHECKING, Union
+from typing import TYPE_CHECKING
 from urllib.parse import ParseResult, urlparse
 
 if TYPE_CHECKING:
     from PIL.Image import Image
 
 
-def parse_url_safely(url_text: str) -> tuple[bool, Optional[ParseResult]]:
+def parse_url_safely(url_text: str) -> tuple[bool, ParseResult | None]:
     """
     Parse a URL string and validate its format.
 
@@ -35,7 +35,7 @@ def parse_url_safely(url_text: str) -> tuple[bool, Optional[ParseResult]]:
         else:
             is_valid = bool(parsed.scheme) and bool(parsed.netloc)
         return is_valid, parsed
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         return False, None
 
 
@@ -97,7 +97,7 @@ def compress_image_if_needed(
 
 
 def encode_local_file_to_base64(
-    file_path: Union[str, Path], max_base64_length: Optional[int] = None
+    file_path: str | Path, max_base64_length: int | None = None
 ) -> str:
     try:
         # Convert to Path object for better path handling
@@ -138,11 +138,11 @@ def encode_local_file_to_base64(
             buffer = io.BytesIO(file.read())
             return base64.b64encode(buffer.getvalue()).decode("utf-8")
     except Exception as e:
-        raise ValueError(f"Error converting file to base64: {str(e)}")
+        raise ValueError(f"Error converting file to base64: {e!s}") from e
 
 
 def encode_pil_image_to_base64(
-    image: "Image", max_base64_length: Optional[int] = None
+    image: "Image", max_base64_length: int | None = None
 ) -> str:
     try:
         if max_base64_length is not None:
@@ -152,4 +152,4 @@ def encode_pil_image_to_base64(
         image.save(buffer, format=image.format or "PNG")
         return base64.b64encode(buffer.getvalue()).decode("utf-8")
     except Exception as e:
-        raise ValueError(f"Failed to encode PIL Image to base64: {str(e)}")
+        raise ValueError(f"Failed to encode PIL Image to base64: {e!s}") from e

@@ -1,19 +1,18 @@
-from typing import Optional
-
+from sqlmodel import Field, SQLModel
+from sqlmodel import Relationship as SQLRelationship
 
 from pytidb.client import TiDBClient
-from sqlmodel import SQLModel, Field, Relationship as SQLRelationship
 
 
 def test_static_create_models(shared_client: TiDBClient):
     class Entity(SQLModel, table=True):
         __tablename__ = "entities_1111"
-        id: Optional[int] = Field(default=None, primary_key=True)
+        id: int | None = Field(default=None, primary_key=True)
         name: str = Field()
 
     class Relation(SQLModel, table=True):
         __tablename__ = "relations_1111"
-        id: Optional[int] = Field(default=None, primary_key=True)
+        id: int | None = Field(default=None, primary_key=True)
         desc: str = Field()
         target_entity_id: int = Field(foreign_key="entities_1111.id")
         target_entity: Entity = SQLRelationship(
@@ -40,7 +39,7 @@ def test_dynamic_create_models(shared_client: TiDBClient):
     relation_model_name = f"RelationModel_{relation_table_name}"
 
     class Entity(SQLModel):
-        id: Optional[int] = Field(default=None, primary_key=True)
+        id: int | None = Field(default=None, primary_key=True)
         name: str = Field()
 
     entity_model = type(
@@ -51,7 +50,7 @@ def test_dynamic_create_models(shared_client: TiDBClient):
     )
 
     class Relation(SQLModel):
-        id: Optional[int] = Field(default=None, primary_key=True)
+        id: int | None = Field(default=None, primary_key=True)
         desc: str = Field()
         source_entity_id: int = Field(foreign_key=f"{entity_table_name}.id")
 

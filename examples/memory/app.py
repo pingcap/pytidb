@@ -1,5 +1,6 @@
 import streamlit as st
-from memory import init_clients, Memory, chat_with_memories
+from memory import Memory, chat_with_memories, init_clients
+from sqlalchemy.exc import SQLAlchemyError
 
 # Page config
 st.set_page_config(
@@ -51,7 +52,7 @@ def delete_chat(chat_name):
     if len(st.session_state.chats) > 1:
         del st.session_state.chats[chat_name]
         if st.session_state.current_chat == chat_name:
-            st.session_state.current_chat = list(st.session_state.chats.keys())[0]
+            st.session_state.current_chat = next(iter(st.session_state.chats))
         st.rerun()
 
 
@@ -87,12 +88,11 @@ with col1:
                 st.markdown(prompt)
 
             # Get AI response
-            with st.chat_message("assistant"):
-                with st.spinner("Thinking..."):
-                    response = chat_with_memories(
-                        prompt, memory, openai_client, st.session_state.user_id
-                    )
-                    st.markdown(response)
+            with st.chat_message("assistant"), st.spinner("Thinking..."):
+                response = chat_with_memories(
+                    prompt, memory, openai_client, st.session_state.user_id
+                )
+                st.markdown(response)
 
             # Add assistant response to current chat history
             current_chat.append({"role": "assistant", "content": response})
@@ -118,15 +118,15 @@ with col2:
                     memory.table.truncate()
                     st.success("All memories cleared successfully!")
                     st.rerun()
-                except Exception as e:
-                    st.error(f"Error clearing memories: {str(e)}")
+                except SQLAlchemyError as e:
+                    st.error(f"Error clearing memories: {e!s}")
         else:
             st.info(
                 "Start chatting. The memory module will extract the key facts during the conversation and save them as memories automatically."
             )
 
-    except Exception as e:
-        st.error(f"Error loading memories: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Error loading memories: {e!s}")
 
 
 # Sidebar with settings
@@ -158,7 +158,7 @@ and facts.
         create_new_chat()
 
     # Chat list
-    for chat_name in st.session_state.chats.keys():
+    for chat_name in st.session_state.chats:
         if st.button(
             chat_name,
             key=f"chat_{chat_name}",

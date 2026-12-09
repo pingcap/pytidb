@@ -1,7 +1,9 @@
+import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Union
 
 from pydantic import Field
+
 from pytidb.embeddings.aliases import normalize_model_name
 from pytidb.embeddings.base import BaseEmbeddingFunction, EmbeddingSourceType
 from pytidb.embeddings.dimensions import KNOWN_MODEL_DIMENSIONS
@@ -10,8 +12,6 @@ from pytidb.embeddings.utils import (
     encode_pil_image_to_base64,
     parse_url_safely,
 )
-import urllib.request
-
 
 if TYPE_CHECKING:
     from PIL.Image import Image
@@ -31,7 +31,7 @@ EmbeddingInput = Union[str, Path, "Image"]
 
 def _validate_model_dimensions(
     model_name: str,
-    dimensions: Optional[int],
+    dimensions: int | None,
 ) -> int:
     if dimensions is None:
         if model_name in KNOWN_MODEL_DIMENSIONS:
@@ -76,11 +76,7 @@ def _get_provider_default_options(
     elif provider == "gemini":
         # Ref: https://ai.google.dev/api/embeddings
         return {"output_dimensionality": dimensions}
-    elif provider in ("nvidia_nim", "hug"):
-        # Provider huggingface does not support dimensions parameter.
-        # Ref: https://huggingface.co/docs/inference-providers/tasks/feature-extraction
-        return {}
-    elif provider == "huggingface":
+    elif provider in ("nvidia_nim", "hug") or provider == "huggingface":
         # Provider huggingface does not support dimensions parameter.
         # Ref: https://huggingface.co/docs/inference-providers/tasks/feature-extraction
         return {}
@@ -90,13 +86,11 @@ def _get_provider_default_options(
 
 
 class EmbeddingFunction(BaseEmbeddingFunction):
-    api_key: Optional[str] = Field(None, description="The API key for authentication.")
-    api_base: Optional[str] = Field(
+    api_key: str | None = Field(None, description="The API key for authentication.")
+    api_base: str | None = Field(
         None, description="The base URL of the model provider."
     )
-    timeout: Optional[int] = Field(
-        None, description="The timeout value for the API call."
-    )
+    timeout: int | None = Field(None, description="The timeout value for the API call.")
     caching: bool = Field(
         True, description="Whether to cache the embeddings, default True."
     )
@@ -113,13 +107,13 @@ class EmbeddingFunction(BaseEmbeddingFunction):
     def __init__(
         self,
         model_name: str,
-        dimensions: Optional[int] = None,
-        api_key: Optional[str] = None,
-        api_base: Optional[str] = None,
-        timeout: Optional[int] = None,
+        dimensions: int | None = None,
+        api_key: str | None = None,
+        api_base: str | None = None,
+        timeout: int | None = None,
         caching: bool = True,
-        use_server: Optional[bool] = None,
-        additional_json_options: Optional[dict[str, Any]] = None,
+        use_server: bool | None = None,
+        additional_json_options: dict[str, Any] | None = None,
         multimodal: bool = False,
         **kwargs,
     ):
@@ -169,8 +163,8 @@ class EmbeddingFunction(BaseEmbeddingFunction):
             self.dimensions = len(embedding)
 
     def _process_input(
-        self, input: EmbeddingInput, source_type: Optional[EmbeddingSourceType] = "text"
-    ) -> Union[str, dict]:
+        self, input: EmbeddingInput, source_type: EmbeddingSourceType | None = "text"
+    ) -> str | dict:
         if source_type == "text":
             return input
         elif source_type == "image":
@@ -178,7 +172,7 @@ class EmbeddingFunction(BaseEmbeddingFunction):
         else:
             raise ValueError(f"Invalid source type: {source_type}")
 
-    def _process_image_input(self, input: EmbeddingInput) -> Union[str, dict]:
+    def _process_image_input(self, input: EmbeddingInput) -> str | dict:
         try:
             from PIL.Image import Image
         except ImportError:
@@ -220,7 +214,7 @@ class EmbeddingFunction(BaseEmbeddingFunction):
                 return f"data:image/jpeg;base64,{base64_str}"
             return {"image": base64_str}
         else:
-            raise ValueError(
+            raise TypeError(
                 "invalid input for image vector search, current supported input types: "
                 "url string, Path object, PIL.Image object"
             )
@@ -228,7 +222,7 @@ class EmbeddingFunction(BaseEmbeddingFunction):
     def get_query_embedding(
         self,
         query: EmbeddingInput,
-        source_type: Optional[EmbeddingSourceType] = "text",
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
     ) -> list[float]:
         """
@@ -248,7 +242,7 @@ class EmbeddingFunction(BaseEmbeddingFunction):
     def get_source_embedding(
         self,
         source: EmbeddingInput,
-        source_type: Optional[EmbeddingSourceType] = "text",
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
     ) -> list[float]:
         """
@@ -267,8 +261,8 @@ class EmbeddingFunction(BaseEmbeddingFunction):
 
     def get_source_embeddings(
         self,
-        sources: List[EmbeddingInput],
-        source_type: Optional[EmbeddingSourceType] = "text",
+        sources: list[EmbeddingInput],
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
     ) -> list[list[float]]:
         """
@@ -290,14 +284,14 @@ class EmbeddingFunction(BaseEmbeddingFunction):
     def __call__(
         self,
         input: EmbeddingInput,
-        source_type: Optional[EmbeddingSourceType] = "text",
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
     ) -> list[float]:
         return self._call_embeddings_api([input], **kwargs)
 
     def _call_embeddings_api(
-        self, input: List[EmbeddingInput], **kwargs
-    ) -> List[List[float]]:
+        self, input: list[EmbeddingInput], **kwargs
+    ) -> list[list[float]]:
         """
         Retrieve embeddings for a given list of input strings using the specified model.
 

@@ -1,10 +1,10 @@
 import logging
-from typing import Any, Optional
+from typing import Any
+
 import numpy as np
 
 from pytidb import TiDBClient
-from pytidb.schema import TableModel, Field, VectorField
-
+from pytidb.schema import Field, TableModel, VectorField
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ def test_table_save(shared_client: TiDBClient):
         __tablename__ = "test_table_save"
         id: int = Field(primary_key=True)
         text: str = Field()
-        text_vec: Optional[list[float]] = VectorField(dimensions=3)
+        text_vec: list[float] | None = VectorField(dimensions=3)
         user_id: int = Field()
 
     Record = RecordForSaveData

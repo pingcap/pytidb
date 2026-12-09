@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy.exc import DataError
 from sqlmodel import Session
 
 from pytidb import Table, TiDBClient
@@ -105,15 +106,13 @@ def test_local_session_rollback(player_table: Table, shared_client: TiDBClient):
     player = player_table.get(player_id)
     expected_balance = player.balance
 
-    try:
+    with pytest.raises(DataError, match="Out of range"):
         player_table.update(
             {
                 "balance": player.balance + 2**31,
             },
             {"id": player_id},
         )
-    except Exception as e:
-        assert "Out of range" in str(e)
 
     player = player_table.get(player_id)
     assert player.balance == expected_balance
@@ -158,39 +157,41 @@ def test_context_session_rollback(player_table: Table, shared_client: TiDBClient
 
 
 def test_provided_session_commit(player_table: Table, shared_client: TiDBClient):
-    with Session(shared_client._db_engine) as provided_session:
-        with shared_client.session(provided_session=provided_session):
-            player_id = 1
-            player = player_table.get(player_id)
-            expected_balance = player.balance + 1
+    with (
+        Session(shared_client._db_engine) as provided_session,
+        shared_client.session(provided_session=provided_session),
+    ):
+        player_id = 1
+        player = player_table.get(player_id)
+        expected_balance = player.balance + 1
 
+        player_table.update(
+            {
+                "balance": player.balance + 1,
+            },
+            {"id": player_id},
+        )
+
+        player = player_table.get(player_id)
+        assert player.balance == expected_balance
+
+
+def test_provided_session_rollback(player_table: Table, shared_client: TiDBClient):
+    with (
+        Session(shared_client._db_engine) as provided_session,
+        shared_client.session(provided_session=provided_session),
+    ):
+        player_id = 1
+        player = player_table.get(player_id)
+        expected_balance = player.balance
+
+        with pytest.raises(DataError, match="Out of range"):
             player_table.update(
                 {
-                    "balance": player.balance + 1,
+                    "balance": player.balance + 2**31,
                 },
                 {"id": player_id},
             )
 
-            player = player_table.get(player_id)
-            assert player.balance == expected_balance
-
-
-def test_provided_session_rollback(player_table: Table, shared_client: TiDBClient):
-    with Session(shared_client._db_engine) as provided_session:
-        with shared_client.session(provided_session=provided_session):
-            player_id = 1
-            player = player_table.get(player_id)
-            expected_balance = player.balance
-
-            try:
-                player_table.update(
-                    {
-                        "balance": player.balance + 2**31,
-                    },
-                    {"id": player_id},
-                )
-            except Exception as e:
-                assert "Out of range" in str(e)
-
-            player = player_table.get(player_id)
-            assert player.balance == expected_balance
+        player = player_table.get(player_id)
+        assert player.balance == expected_balance

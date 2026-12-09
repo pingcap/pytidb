@@ -1,19 +1,19 @@
-#!/usr/bin/env python3
 import os
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-import streamlit as st
-from PIL import Image
-import dotenv
-
-from pytidb import TiDBClient, Table
-from pytidb.schema import TableModel, Field, DistanceMetric
-from pytidb.embeddings import EmbeddingFunction
 import data_loader
+import dotenv
+import streamlit as st
+from openai import OpenAIError
+from PIL import Image
+from sqlalchemy.exc import SQLAlchemyError
 
+from pytidb import Table, TiDBClient
+from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import DistanceMetric, Field, TableModel
 
 DATASET_NAME = "oxford_pets"
 DATABASE_NAME = "image_search_example"
@@ -39,7 +39,7 @@ if "table" not in st.session_state:
     st.session_state.table = None
 
 
-def connect_to_tidb() -> Optional[TiDBClient]:
+def connect_to_tidb() -> TiDBClient | None:
     try:
         db = TiDBClient.connect(
             host=os.getenv("TIDB_HOST", "localhost"),
@@ -50,8 +50,8 @@ def connect_to_tidb() -> Optional[TiDBClient]:
             ensure_db=True,
         )
         return db
-    except Exception as e:
-        st.error(f"Failed to connect to TiDB: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to connect to TiDB: {e!s}")
         st.stop()
         return None
 
@@ -64,8 +64,8 @@ def setup_embed_fn() -> EmbeddingFunction:
             multimodal=True,
         )
         return embed_fn
-    except Exception as e:
-        st.error(f"Failed to initialize embedding function: {str(e)}")
+    except (ImportError, OpenAIError, ValueError) as e:
+        st.error(f"Failed to initialize embedding function: {e!s}")
         st.stop()
         return None
 
@@ -77,13 +77,13 @@ def setup_table(db: TiDBClient, embed_fn: EmbeddingFunction) -> Table:
             """Pet model for image search."""
 
             __tablename__ = "pets"
-            __table_args__ = {"extend_existing": True}
+            __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
             id: int = Field(primary_key=True)
             breed: str = Field()
             image_uri: str = Field()
             image_name: str = Field()
-            image_vec: Optional[List[float]] = embed_fn.VectorField(
+            image_vec: list[float] | None = embed_fn.VectorField(
                 distance_metric=DistanceMetric.L2,
                 source_field="image_uri",
                 source_type="image",
@@ -91,13 +91,13 @@ def setup_table(db: TiDBClient, embed_fn: EmbeddingFunction) -> Table:
 
         table = db.create_table(schema=Pet, if_exists="skip")
         return table
-    except Exception as e:
-        st.error(f"Failed to create table: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Failed to create table: {e!s}")
         st.stop()
         return None
 
 
-def search_images(table, query, limit: int = 20) -> List[Dict[str, Any]]:
+def search_images(table, query, limit: int = 20) -> list[dict[str, Any]]:
     try:
         results = (
             table.search(query=query)
@@ -106,8 +106,8 @@ def search_images(table, query, limit: int = 20) -> List[Dict[str, Any]]:
             .to_list()
         )
         return results
-    except Exception as e:
-        st.error(f"Search error: {str(e)}")
+    except (SQLAlchemyError, OpenAIError, ValueError) as e:
+        st.error(f"Search error: {e!s}")
         return []
 
 
@@ -117,12 +117,12 @@ def reset_data(table):
         # Clear all rows from the table
         table.truncate()
         st.success("All data has been cleared from the database.")
-    except Exception as e:
-        st.error(f"Failed to reset data: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Failed to reset data: {e!s}")
 
 
 def display_search_results(
-    results: List[Dict[str, Any]], search_method: str, query: str
+    results: list[dict[str, Any]], search_method: str, query: str
 ):
     if not results:
         st.info("No results found")
@@ -170,7 +170,7 @@ def display_search_results(
                     )
                 else:
                     st.error(f"Image not found: {file_path}")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 st.error(f"Error loading image: {e}")
 
 
@@ -247,7 +247,7 @@ def main():
             )
             if uploaded_file is not None:
                 query_image = Image.open(uploaded_file)
-                col1, col2, col3 = st.columns([0.1, 0.8, 0.1])
+                _col1, col2, _col3 = st.columns([0.1, 0.8, 0.1])
                 with col2:
                     st.image(query_image, use_container_width=True)
             else:

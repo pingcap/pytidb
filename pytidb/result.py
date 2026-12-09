@@ -1,23 +1,22 @@
 from abc import ABC, abstractmethod
-from typing import Optional, List, Type
 
-from sqlalchemy import Result
 from pydantic import BaseModel, Field
+from sqlalchemy import Result
 
 
 class SQLExecuteResult(BaseModel):
     rowcount: int = Field(0)
     success: bool = Field(False)
-    message: Optional[str] = Field(None)
+    message: str | None = Field(None)
 
 
 class QueryResult(ABC):
     @abstractmethod
-    def to_list(self) -> List[dict]:
+    def to_list(self) -> list[dict]:
         pass
 
     @abstractmethod
-    def to_pydantic(self) -> List[BaseModel]:
+    def to_pydantic(self) -> list[BaseModel]:
         pass
 
     @abstractmethod
@@ -26,22 +25,22 @@ class QueryResult(ABC):
 
 
 class SQLModelQueryResult(QueryResult):
-    def __init__(self, data: List[BaseModel]):
+    def __init__(self, data: list[BaseModel]):
         self._data = data
 
-    def to_list(self) -> List[dict]:
+    def to_list(self) -> list[dict]:
         return [item.model_dump() for item in self._data]
 
-    def to_pydantic(self) -> List[BaseModel]:
+    def to_pydantic(self) -> list[BaseModel]:
         return self._data
 
     def to_pandas(self):
         try:
             import pandas as pd
-        except Exception:
+        except ImportError as exc:
             raise ImportError(
                 "Failed to import pandas, please install it with `pip install pandas`"
-            )
+            ) from exc
         data = [item.model_dump() for item in self._data]
         return pd.DataFrame(data)
 
@@ -64,19 +63,19 @@ class SQLQueryResult(QueryResult):
     def to_pandas(self):
         try:
             import pandas as pd
-        except Exception:
+        except ImportError as exc:
             raise ImportError(
                 "Failed to import pandas, please install it with `pip install pandas`"
-            )
+            ) from exc
         keys = self._result.keys()
         rows = self._result.fetchall()
         return pd.DataFrame(rows, columns=keys)
 
-    def to_list(self) -> List[dict]:
+    def to_list(self) -> list[dict]:
         keys = self._result.keys()
         rows = self._result.fetchall()
         return [dict(zip(keys, row)) for row in rows]
 
-    def to_pydantic(self, model: Type[BaseModel]) -> List[BaseModel]:
+    def to_pydantic(self, model: type[BaseModel]) -> list[BaseModel]:
         items = self.to_list()
         return [model.model_validate(item) for item in items]

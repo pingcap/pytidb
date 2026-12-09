@@ -1,14 +1,12 @@
 import re
-
+from typing import Any, TypeVar
 from urllib.parse import quote
-from typing import Dict, Optional, Any, List, TypeVar, Tuple
 
 from pydantic import AnyUrl, UrlConstraints
-from sqlalchemy import Column, Index, String, create_engine, make_url
-from sqlmodel import AutoString
+from sqlalchemy import Column, Index, String, Table, create_engine, make_url
 from sqlalchemy.engine import Row
-from sqlalchemy import Table
-from typing import Union
+from sqlmodel import AutoString
+
 from pytidb.orm.vector import VECTOR
 
 TIDB_SERVERLESS_HOST_PATTERN = re.compile(
@@ -47,7 +45,7 @@ def build_tidb_connection_url(
     username: str = "root",
     password: str = "",
     database: str = "test",
-    enable_ssl: Optional[bool] = None,
+    enable_ssl: bool | None = None,
 ) -> str:
     """
     Build a TiDB Connection URL string for database connection.
@@ -90,53 +88,51 @@ def build_tidb_connection_url(
     )
 
 
-def filter_vector_columns(columns: Dict) -> List[Column]:
-    vector_columns = []
-    for column in columns:
-        if isinstance(column.type, VECTOR):
-            vector_columns.append(column)
-    return vector_columns
+def _is_vector_column(column: Column) -> bool:
+    return isinstance(column.type, VECTOR)
 
 
-def check_vector_column(columns: Dict, column_name: str) -> Optional[Column]:
+def filter_vector_columns(columns: dict) -> list[Column]:
+    return [column for column in columns if _is_vector_column(column)]
+
+
+def check_vector_column(columns: dict, column_name: str) -> Column:
     if not isinstance(column_name, str):
-        raise ValueError(f"Invalid vector column name: {column_name}")
+        raise ValueError(f"Invalid vector column name: {column_name}")  # noqa: TRY004 - public column validation error
 
     if column_name not in columns:
         raise ValueError(f"Non-exists vector column: {column_name}")
 
     vector_column = columns[column_name]
-    if not isinstance(vector_column.type, VECTOR):
+    if not _is_vector_column(vector_column):
         raise ValueError(f"Invalid vector column: {column_name}")
 
     return vector_column
 
 
-def filter_text_columns(columns: Dict) -> List[Column]:
-    text_columns = []
-    for column in columns:
-        if isinstance(column.type, AutoString) or isinstance(column.type, String):
-            text_columns.append(column)
-    return text_columns
+def _is_text_column(column: Column) -> bool:
+    return isinstance(column.type, (AutoString, String))
 
 
-def check_text_column(columns: Dict, column_name: str) -> Optional[str]:
+def filter_text_columns(columns: dict) -> list[Column]:
+    return [column for column in columns if _is_text_column(column)]
+
+
+def check_text_column(columns: dict, column_name: str) -> Column:
     if column_name not in columns:
         raise ValueError(f"Non-exists text column: {column_name}")
 
     text_column = columns[column_name]
-    if not isinstance(text_column.type, String) and not isinstance(
-        text_column.type, AutoString
-    ):
+    if not _is_text_column(text_column):
         raise ValueError(f"Invalid text column: {text_column}")
 
     return text_column
 
 
-RowKeyType = TypeVar("RowKeyType", bound=Union[Any, Tuple[Any, ...]])
+RowKeyType = TypeVar("RowKeyType", bound=Any | tuple[Any, ...])
 
 
-def get_row_id_from_row(row: Row, table: Table) -> Optional[RowKeyType]:
+def get_row_id_from_row(row: Row, table: Table) -> RowKeyType | None:
     pk_constraint = table.primary_key
     pk_column_names = [col.name for col in pk_constraint.columns]
     try:
