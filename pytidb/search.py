@@ -1,44 +1,41 @@
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
-    Dict,
-    List,
-    Literal,
-    Optional,
-    Union,
-    Tuple,
-    Sequence,
-    TypeVar,
     Generic,
+    Literal,
+    TypeVar,
+    Union,
     overload,
 )
+
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, Row, Select, asc, desc, and_, literal_column
+from sqlalchemy import Column, Row, Select, and_, asc, desc, literal_column
+from sqlalchemy.orm import aliased
+from sqlalchemy.orm.util import AliasedClass
 from sqlalchemy.sql.base import Generative, _generative
 from sqlmodel import select
+
+from pytidb.filters import build_filter_clauses
+from pytidb.fusion import fusion_result_rows_by_rrf, fusion_result_rows_by_weighted
+from pytidb.logger import logger
+from pytidb.orm.distance_metric import DistanceMetric, validate_distance_metric
 from pytidb.orm.functions import fts_match_word
 from pytidb.rerankers.base import BaseReranker
-from pytidb.schema import QueryBundle, VectorDataType, TableModel
-from pytidb.orm.distance_metric import DistanceMetric, validate_distance_metric
-from pytidb.filters import build_filter_clauses
+from pytidb.schema import QueryBundle, TableModel, VectorDataType
 from pytidb.utils import (
     RowKeyType,
     check_text_column,
     check_vector_column,
     get_row_id_from_row,
 )
-from sqlalchemy.orm import aliased
-from sqlalchemy.orm.util import AliasedClass
-from pytidb.fusion import fusion_result_rows_by_rrf, fusion_result_rows_by_weighted
-from pytidb.logger import logger
-
 
 if TYPE_CHECKING:
-    from pytidb.table import Table
     from pandas import DataFrame
     from PIL.Image import Image
+
+    from pytidb.table import Table
 
 
 SearchType = Literal["vector", "fulltext", "hybrid"]
@@ -56,15 +53,15 @@ T = TypeVar("T", bound=TableModel)
 
 class SearchResult(BaseModel, Generic[T]):
     hit: T
-    distance: Optional[float] = Field(
+    distance: float | None = Field(
         description="The distance between the query vector and the vectors in the table.",
         default=None,
     )
-    match_score: Optional[float] = Field(
+    match_score: float | None = Field(
         description="The match score between the query text and the text in the table.",
         default=None,
     )
-    score: Optional[float] = Field(
+    score: float | None = Field(
         description="The score of the search result.",
         default=None,
     )
@@ -77,7 +74,7 @@ class SearchResult(BaseModel, Generic[T]):
         )
 
     @property
-    def similarity_score(self) -> Optional[float]:
+    def similarity_score(self) -> float | None:
         if self.distance is not None:
             return 1 - self.distance
         else:
@@ -112,7 +109,7 @@ class Search(Generative):
         self,
         table: "Table",
         search_type: SearchType = "vector",
-        query: Optional[Union[VectorDataType, str, Path, QueryBundle, "Image"]] = None,
+        query: Union[VectorDataType, str, Path, QueryBundle, "Image"] | None = None,
     ):
         # Table information.
         self._table = table
@@ -212,7 +209,7 @@ class Search(Generative):
         return self
 
     @_generative
-    def distance_metric(self, metric: Union[DistanceMetric, str]) -> "Search":
+    def distance_metric(self, metric: DistanceMetric | str) -> "Search":
         """Set the distance metric for vector search.
 
         Args:
@@ -225,7 +222,7 @@ class Search(Generative):
         return self
 
     @_generative
-    def distance_threshold(self, threshold: Optional[float] = None) -> "Search":
+    def distance_threshold(self, threshold: float | None = None) -> "Search":
         """Set a distance threshold for filtering results.
 
         Args:
@@ -282,7 +279,7 @@ class Search(Generative):
 
     @_generative
     def filter(
-        self, filters: Optional[Dict[str, Any]] = None, prefilter: bool = False
+        self, filters: dict[str, Any] | None = None, prefilter: bool = False
     ) -> "Search":
         """Apply filters to the search results.
 
@@ -324,7 +321,7 @@ class Search(Generative):
         self._debug = flag
         return self
 
-    def compiled_vector_query_sql(self) -> Optional[str]:
+    def compiled_vector_query_sql(self) -> str | None:
         """Return the compiled SQL string for the current vector search query.
 
         Valid for vector search and hybrid search (returns the vector part).
@@ -340,7 +337,7 @@ class Search(Generative):
         )
         return str(compiled)
 
-    def compiled_fulltext_query_sql(self) -> Optional[str]:
+    def compiled_fulltext_query_sql(self) -> str | None:
         """Return the compiled SQL string for the current fulltext search query.
 
         Valid for fulltext search and hybrid search (returns the fulltext part).
@@ -395,7 +392,7 @@ class Search(Generative):
 
     @_generative
     def rerank(
-        self, reranker: BaseReranker, rerank_field: Optional[str] = None
+        self, reranker: BaseReranker, rerank_field: str | None = None
     ) -> "Search":
         """Configure the rerank method for the search results.
 
@@ -659,7 +656,7 @@ class Search(Generative):
 
         return stmt
 
-    def _execute_query(self) -> Tuple[List[str], List[Any]]:
+    def _execute_query(self) -> tuple[list[str], list[Any]]:
         if self._limit is None:
             raise ValueError(
                 "limit is required for search, please specify it through .limit(n)"
@@ -677,7 +674,7 @@ class Search(Generative):
                 "`vector`, `fulltext`, and `hybrid`"
             )
 
-    def _exec_vector_query(self) -> Tuple[List[str], List[Row]]:
+    def _exec_vector_query(self) -> tuple[list[str], list[Row]]:
         with self._client.session() as db_session:
             vector_query = self._build_vector_query()
             result = db_session.execute(vector_query)
@@ -690,7 +687,7 @@ class Search(Generative):
 
             return keys, rows
 
-    def _exec_fulltext_query(self) -> Tuple[List[str], List[Row]]:
+    def _exec_fulltext_query(self) -> tuple[list[str], list[Row]]:
         with self._client.session() as conn:
             query = self._build_fulltext_query()
             result = conn.execute(query)
@@ -703,7 +700,7 @@ class Search(Generative):
 
         return keys, rows
 
-    def _exec_hybrid_query(self) -> Tuple[List[str], List[Row]]:
+    def _exec_hybrid_query(self) -> tuple[list[str], list[Row]]:
         with self._client.session() as db_session:
             vs_query = self._build_vector_query()
             vs_result = db_session.execute(vs_query)
@@ -714,7 +711,7 @@ class Search(Generative):
             fts_rows = fts_result.fetchall()
 
             # Merge the rows from vector search and fulltext search.
-            def get_row_id(row: Row) -> Optional[int]:
+            def get_row_id(row: Row) -> int | None:
                 return get_row_id_from_row(row, self._sa_table)
 
             # Apply fusion method to merge the multiple result sets.
@@ -733,10 +730,10 @@ class Search(Generative):
 
     def _fusion_result_set(
         self,
-        vs_rows: List[Row],
-        fts_rows: List[Row],
+        vs_rows: list[Row],
+        fts_rows: list[Row],
         get_row_id: Callable[[Row], RowKeyType],
-    ) -> Tuple[List[str], List[Row]]:
+    ) -> tuple[list[str], list[Row]]:
         """
         Fusion the search results.
         """
@@ -758,7 +755,7 @@ class Search(Generative):
         else:
             raise ValueError(f"invalid fusion method: {self._fusion_method}")
 
-    def _rerank_result_set(self, rows: List[Row]) -> List[Row]:
+    def _rerank_result_set(self, rows: list[Row]) -> list[Row]:
         """
         Rerank the search results.
 
@@ -804,16 +801,15 @@ class Search(Generative):
         if self._rerank_field_name is not None:
             return self._rerank_field_name
 
-        if self._search_type in ["vector", "hybrid"]:
-            if self._vector_column is not None:
-                vector_field = self._table.auto_embedding_configs[
-                    self._vector_column.name
-                ]
-                return vector_field["source_field_name"]
+        if (
+            self._search_type in ["vector", "hybrid"]
+            and self._vector_column is not None
+        ):
+            vector_field = self._table.auto_embedding_configs[self._vector_column.name]
+            return vector_field["source_field_name"]
 
-        if self._search_type == "fulltext":
-            if self._text_column is not None:
-                return self._text_column
+        if self._search_type == "fulltext" and self._text_column is not None:
+            return self._text_column
 
         raise ValueError(
             "Please specify the rerank field name through .rerank(reranker, rerank_field_name)"
@@ -823,7 +819,7 @@ class Search(Generative):
         _, rows = self._execute_query()
         return rows
 
-    def to_list(self) -> List[dict]:
+    def to_list(self) -> list[dict]:
         _, rows = self._execute_query()
         results = []
         for row in rows:
@@ -844,7 +840,7 @@ class Search(Generative):
 
         return results
 
-    def to_pydantic(self, with_score: Optional[bool] = True) -> List[BaseModel]:
+    def to_pydantic(self, with_score: bool | None = True) -> list[BaseModel]:
         _, rows = self._execute_query()
         results = []
         for row in rows:
@@ -877,10 +873,10 @@ class Search(Generative):
     def to_pandas(self) -> "DataFrame":
         try:
             import pandas as pd
-        except Exception:
+        except ImportError as exc:
             raise ImportError(
                 "Failed to import pandas, please install it with `pip install pandas`"
-            )
+            ) from exc
 
         result_columns, result_rows = self._execute_query()
         flatten_rows = []
@@ -918,7 +914,7 @@ class Search(Generative):
 @overload
 def search(
     table: "Table",
-    query: Optional[Union[VectorDataType, str, Path, QueryBundle, "Image"]] = None,
+    query: Union[VectorDataType, str, Path, QueryBundle, "Image"] | None = None,
     *,
     search_type: Literal["vector"] = "vector",
 ) -> Search: ...
@@ -927,7 +923,7 @@ def search(
 @overload
 def search(
     table: "Table",
-    query: Optional[Union[VectorDataType, str, Path, QueryBundle, "Image"]] = None,
+    query: Union[VectorDataType, str, Path, QueryBundle, "Image"] | None = None,
     *,
     search_type: Literal["fulltext"],
 ) -> Search: ...
@@ -936,7 +932,7 @@ def search(
 @overload
 def search(
     table: "Table",
-    query: Optional[Union[VectorDataType, str, Path, QueryBundle, "Image"]] = None,
+    query: Union[VectorDataType, str, Path, QueryBundle, "Image"] | None = None,
     *,
     search_type: Literal["hybrid"],
 ) -> Search: ...
@@ -944,7 +940,7 @@ def search(
 
 def search(
     table: "Table",
-    query: Optional[Union[VectorDataType, str, Path, QueryBundle, "Image"]] = None,
+    query: Union[VectorDataType, str, Path, QueryBundle, "Image"] | None = None,
     *,
     search_type: SearchType = "vector",
 ) -> Search:

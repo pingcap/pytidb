@@ -1,23 +1,22 @@
 import math
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, Literal
 
 from sqlalchemy import result_tuple
 from sqlalchemy.engine import Row
 
-
-from pytidb.utils import RowKeyType
 from pytidb.schema import DistanceMetric
+from pytidb.utils import RowKeyType
 
-
-FusionFunction = Callable[[Any, Any, Row, Row, Optional[RowKeyType]], Any]
+FusionFunction = Callable[[Any, Any, Row, Row, RowKeyType | None], Any]
 
 
 def merge_result_rows(
-    rows_a: List[Row],
-    rows_b: List[Row],
+    rows_a: list[Row],
+    rows_b: list[Row],
     get_row_key: Callable[[Row], RowKeyType],
-    fusion_strategies: Optional[Dict[str, FusionFunction]] = None,
-) -> Tuple[List[str], List[Row]]:
+    fusion_strategies: dict[str, FusionFunction] | None = None,
+) -> tuple[list[str], list[Row]]:
     """Merge two lists of result rows based on row_id.
 
     Args:
@@ -78,11 +77,11 @@ def merge_result_rows(
 
 
 def fusion_result_rows_by_rrf(
-    rows_a: List[Row],
-    rows_b: List[Row],
+    rows_a: list[Row],
+    rows_b: list[Row],
     get_row_key: Callable[[Row], RowKeyType],
-    k: Optional[int] = 60,
-) -> Tuple[List[str], List[Row]]:
+    k: int | None = 60,
+) -> tuple[list[str], list[Row]]:
     """
     Fusion the search results by RRF (Reciprocal Rank Fusion).
 
@@ -138,13 +137,13 @@ def fusion_result_rows_by_rrf(
 
 
 def fusion_result_rows_by_weighted(
-    vs_rows: List[Row],
-    fts_rows: List[Row],
+    vs_rows: list[Row],
+    fts_rows: list[Row],
     get_row_key: Callable[[Row], RowKeyType],
     vs_metric: DistanceMetric,
     vs_weight: float = 0.5,
     fts_weight: float = 0.5,
-) -> Tuple[List[str], List[Row]]:
+) -> tuple[list[str], list[Row]]:
     """
     Fusion the search results by weights.
 

@@ -6,13 +6,14 @@ into the TiDB database with progress tracking.
 """
 
 import random
-from pathlib import Path
-from typing import List, Dict
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
+from collections import defaultdict
+from concurrent.futures import CancelledError, ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 import streamlit as st
+from openai import OpenAIError
+from sqlalchemy.exc import SQLAlchemyError
 
 # Constant to control concurrency level
 CONCURRENT_WORKERS = 5
@@ -27,7 +28,7 @@ def extract_breed_from_filename(filename: str) -> str:
     return breed
 
 
-def process_single_image(img_path: Path, table) -> Dict:
+def process_single_image(img_path: Path, table) -> dict:
     """
     Process a single image and insert it into the database.
 
@@ -53,7 +54,7 @@ def process_single_image(img_path: Path, table) -> Dict:
 
         return {"success": True, "filename": img_path.name}
 
-    except Exception as e:
+    except (SQLAlchemyError, OpenAIError, OSError, ValueError) as e:
         return {"success": False, "filename": img_path.name, "error": str(e)}
 
 
@@ -92,7 +93,7 @@ def load_images_to_db(table, one_per_breed: bool = False):
 
     # Select images to process
     if one_per_breed:
-        breed_images: Dict[str, List[Path]] = defaultdict(list)
+        breed_images: dict[str, list[Path]] = defaultdict(list)
 
         # Group images by breed
         for img_file in image_files:
@@ -151,9 +152,9 @@ def load_images_to_db(table, one_per_breed: bool = False):
                         f"Failed to process {result['filename']}: {result['error']}"
                     )
 
-            except Exception as e:
+            except CancelledError as e:
                 update_progress(img_path.name)
-                st.error(f"Failed to process {img_path.name}: {str(e)}")
+                st.error(f"Failed to process {img_path.name}: {e!s}")
 
     # Cleanup progress indicators and loading message
     loading_message.empty()

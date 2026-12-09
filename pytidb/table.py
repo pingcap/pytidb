@@ -1,37 +1,34 @@
+import warnings
 from pathlib import Path
 from typing import (
-    Literal,
-    Optional,
-    List,
-    Any,
-    Dict,
-    TypeVar,
-    Type,
-    Union,
     TYPE_CHECKING,
+    Any,
+    Generic,
+    Literal,
+    TypeVar,
+    Union,
 )
-import warnings
 
-from sqlalchemy import Engine, Table as SaTable
+from sqlalchemy import Engine
+from sqlalchemy import Table as SaTable
 from sqlalchemy.orm import DeclarativeMeta
 from sqlmodel import Session
 from sqlmodel.main import SQLModelMetaclass
-from typing_extensions import Generic
 
 from pytidb.filters import Filters, build_filter_clauses
 from pytidb.orm.indexes import FullTextIndex, VectorIndex, format_distance_expression
 from pytidb.orm.sql import ddl
-from pytidb.sql import select, update, delete
+from pytidb.result import QueryResult, SQLModelQueryResult
 from pytidb.schema import (
-    QueryBundle,
-    TableModelMeta,
-    VectorDataType,
-    TableModel,
     ColumnInfo,
     DistanceMetric,
+    QueryBundle,
+    TableModel,
+    TableModelMeta,
+    VectorDataType,
 )
-from pytidb.search import SearchType, Search
-from pytidb.result import QueryResult, SQLModelQueryResult
+from pytidb.search import Search, SearchType
+from pytidb.sql import delete, select, update
 from pytidb.utils import (
     check_text_column,
     check_vector_column,
@@ -41,15 +38,16 @@ from pytidb.utils import (
 )
 
 if TYPE_CHECKING:
-    from pytidb import TiDBClient
     from PIL.Image import Image
+
+    from pytidb import TiDBClient
 
 
 T = TypeVar("T", bound=TableModel)
 
 
 class Table(Generic[T]):
-    def __init__(self, *, client: "TiDBClient", schema: Optional[Type[T]] = None):
+    def __init__(self, *, client: "TiDBClient", schema: type[T] | None = None):
         self._client = client
         self._db_engine = client.db_engine
         self._identifier_preparer = self._db_engine.dialect.identifier_preparer
@@ -92,12 +90,12 @@ class Table(Generic[T]):
                     text_fields[field_name] = field_info
 
             if len(vector_fields) == 1 and self._default_vector_column is None:
-                vector_field_name = list(vector_fields.keys())[0]
+                vector_field_name = next(iter(vector_fields))
                 self._default_vector_column = check_vector_column(
                     self._columns, vector_field_name
                 )
             if len(text_fields) == 1 and self._default_text_column is None:
-                text_field_name = list(text_fields.keys())[0]
+                text_field_name = next(iter(text_fields))
                 self._default_text_column = check_text_column(
                     self._columns, text_field_name
                 )
@@ -234,9 +232,9 @@ class Table(Generic[T]):
         with self._client.session() as db_session:
             return db_session.get(self._table_model, id)
 
-    def insert(self, data: Union[T, dict]) -> T:
-        if not isinstance(data, self._table_model) and not isinstance(data, dict):
-            raise ValueError(
+    def insert(self, data: T | dict) -> T:
+        if not isinstance(data, (self._table_model, dict)):
+            raise TypeError(
                 f"Invalid data type: {type(data)}, expected {self._table_model}, dict"
             )
 
@@ -278,9 +276,9 @@ class Table(Generic[T]):
             db_session.refresh(data)
             return data
 
-    def save(self, data: Union[T, dict]) -> T:
-        if not isinstance(data, self._table_model) and not isinstance(data, dict):
-            raise ValueError(
+    def save(self, data: T | dict) -> T:
+        if not isinstance(data, (self._table_model, dict)):
+            raise TypeError(
                 f"Invalid data type: {type(data)}, expected {self._table_model}, dict"
             )
 
@@ -322,9 +320,9 @@ class Table(Generic[T]):
             db_session.refresh(merged_data)
             return merged_data
 
-    def bulk_insert(self, data: List[Union[T, dict]]) -> List[T]:
+    def bulk_insert(self, data: list[T | dict]) -> list[T]:
         if not isinstance(data, list):
-            raise ValueError(
+            raise TypeError(
                 f"Invalid data type: {type(data)}, expected list[dict], list[{self._table_model}]"
             )
 
@@ -382,7 +380,7 @@ class Table(Generic[T]):
                 db_session.refresh(item)
             return data
 
-    def update(self, values: dict, filters: Optional[Filters] = None) -> object:
+    def update(self, values: dict, filters: Filters | None = None) -> object:
         # Auto embedding.
         for field_name, config in self._auto_embedding_configs.items():
             # Skip if auto embedding in SQL is enabled, it will be handled in the database side.
@@ -416,7 +414,7 @@ class Table(Generic[T]):
             stmt = update(self._table_model).filter(*filter_clauses).values(values)
             db_session.execute(stmt)
 
-    def delete(self, filters: Optional[Filters] = None):
+    def delete(self, filters: Filters | None = None):
         """
         Delete data from the TiDB table.
 
@@ -434,7 +432,7 @@ class Table(Generic[T]):
             stmt = f"TRUNCATE TABLE {table_name};"
             self._client.execute(stmt)
 
-    def columns(self) -> List[ColumnInfo]:
+    def columns(self) -> list[ColumnInfo]:
         with self._client.session():
             table_name = self._identifier_preparer.quote(self.table_name)
             stmt = """
@@ -457,10 +455,10 @@ class Table(Generic[T]):
 
     def query(
         self,
-        filters: Optional[Filters] = None,
-        order_by: Optional[List[Any] | str | Dict[str, Any]] = None,
-        limit: Optional[int] = None,
-        offset: Optional[int] = None,
+        filters: Filters | None = None,
+        order_by: list[Any] | str | dict[str, Any] | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
     ) -> QueryResult:
         with Session(self._db_engine) as db_session:
             stmt = select(self._table_model)
@@ -502,7 +500,7 @@ class Table(Generic[T]):
 
     def search(
         self,
-        query: Optional[Union[VectorDataType, str, QueryBundle, "Image", Path]] = None,
+        query: Union[VectorDataType, str, QueryBundle, "Image", Path] | None = None,
         search_type: SearchType = "vector",
     ) -> Search:
         return Search(
@@ -514,7 +512,7 @@ class Table(Generic[T]):
     def _has_tiflash_index(
         self,
         column_name: str,
-        index_kind: Optional[Literal["FullText", "Vector"]] = None,
+        index_kind: Literal["FullText", "Vector"] | None = None,
     ) -> bool:
         stmt = """SELECT EXISTS(
             SELECT 1
@@ -537,9 +535,7 @@ class Table(Generic[T]):
             )
             return res.scalar()
 
-    def _has_tidb_index(
-        self, column_name: str, index_type: Optional[str] = None
-    ) -> bool:
+    def _has_tidb_index(self, column_name: str, index_type: str | None = None) -> bool:
         table_name = self._identifier_preparer.quote(self.table_name)
         stmt = f"SHOW INDEXES FROM {table_name} WHERE Column_name = :column_name"
         params = {"column_name": column_name}
@@ -561,9 +557,7 @@ class Table(Generic[T]):
     def has_fts_index(self, column_name: str) -> bool:
         return self._has_tiflash_index(column_name, "FullText")
 
-    def create_vector_index(
-        self, column_name: str, name: Optional[str] = None, **kwargs
-    ):
+    def create_vector_index(self, column_name: str, name: str | None = None, **kwargs):
         # TODO: Support if_exists.
         warnings.warn(
             "table.create_vector_index() is an experimental API, use VectorField instead."
@@ -575,8 +569,8 @@ class Table(Generic[T]):
     def create_fts_index(
         self,
         column_name: str,
-        name: Optional[str] = None,
-        if_exists: Optional[Literal["raise", "skip"]] = "raise",
+        name: str | None = None,
+        if_exists: Literal["raise", "skip"] | None = "raise",
     ):
         warnings.warn(
             "table.create_fts_index() is an experimental API, use FullTextField instead."

@@ -1,13 +1,12 @@
 import logging
 import os
 import re
-
-from dotenv import load_dotenv
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Optional
-from mcp.server.fastmcp import FastMCP, Context
 from dataclasses import dataclass
 
+from dotenv import load_dotenv
+from mcp.server.fastmcp import Context, FastMCP
 from pydantic import MySQLDsn
 
 from pytidb import TiDBClient
@@ -31,13 +30,13 @@ TIDB_SERVERLESS_USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$
 class TiDBConnector:
     def __init__(
         self,
-        database_url: Optional[str] = None,
+        database_url: str | None = None,
         *,
-        host: Optional[str] = None,
-        port: Optional[int] = None,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
-        database: Optional[str] = None,
+        host: str | None = None,
+        port: int | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        database: str | None = None,
     ):
         self.tidb_client = TiDBClient.connect(
             url=database_url,
@@ -67,8 +66,8 @@ class TiDBConnector:
     def switch_database(
         self,
         db_name: str,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
+        username: str | None = None,
+        password: str | None = None,
     ) -> None:
         self.tidb_client = TiDBClient.connect(
             host=self.host,
@@ -112,9 +111,10 @@ class TiDBConnector:
             return current_username
 
     def create_user(self, username: str, password: str) -> str:
-        if self.is_tidb_serverless:
-            if not TIDB_SERVERLESS_USERNAME_PATTERN.match(username):
-                username = f"{self.current_username_prefix()}.{username}"
+        if self.is_tidb_serverless and not TIDB_SERVERLESS_USERNAME_PATTERN.match(
+            username
+        ):
+            username = f"{self.current_username_prefix()}.{username}"
 
         self.tidb_client.execute(
             "CREATE USER :username IDENTIFIED BY :password",
@@ -127,9 +127,10 @@ class TiDBConnector:
 
     def remove_user(self, username: str) -> None:
         # Auto append the username prefix for tidb serverless.
-        if self.is_tidb_serverless:
-            if not TIDB_SERVERLESS_USERNAME_PATTERN.match(username):
-                username = f"{self.current_username_prefix()}.{username}"
+        if self.is_tidb_serverless and not TIDB_SERVERLESS_USERNAME_PATTERN.match(
+            username
+        ):
+            username = f"{self.current_username_prefix()}.{username}"
 
         self.tidb_client.execute(
             "DROP USER :username",
@@ -166,7 +167,7 @@ async def app_lifespan(app: FastMCP) -> AsyncIterator[AppContext]:
         yield AppContext(tidb=tidb)
     except Exception as e:
         log.error(f"Failed to connect to TiDB: {e}")
-        raise e
+        raise
     finally:
         if tidb:
             tidb.disconnect()
@@ -181,21 +182,21 @@ def show_databases(ctx: Context) -> list[dict]:
         return tidb.show_databases()
     except Exception as e:
         log.error(f"Failed to show databases: {e}")
-        raise e
+        raise
 
 
 def switch_database(
     ctx: Context,
     db_name: str,
-    username: Optional[str] = None,
-    password: Optional[str] = None,
+    username: str | None = None,
+    password: str | None = None,
 ) -> None:
     tidb: TiDBConnector = ctx.request_context.lifespan_context.tidb
     try:
         tidb.switch_database(db_name, username, password)
     except Exception as e:
         log.error(f"Failed to switch database to {db_name}: {e}")
-        raise e
+        raise
 
 
 def show_tables(ctx: Context) -> list[str]:
@@ -204,7 +205,7 @@ def show_tables(ctx: Context) -> list[str]:
         return tidb.show_tables()
     except Exception as e:
         log.error(f"Failed to show tables for database {tidb.database}: {e}")
-        raise e
+        raise
 
 
 def db_query(ctx: Context, sql_stmt: str) -> list[dict]:
@@ -213,7 +214,7 @@ def db_query(ctx: Context, sql_stmt: str) -> list[dict]:
         return tidb.query(sql_stmt)
     except Exception as e:
         log.error(f"Failed to execute query sql: {sql_stmt}, error: {e}")
-        raise e
+        raise
 
 
 def db_execute(ctx: Context, sql_stmts) -> list[dict]:
@@ -223,7 +224,7 @@ def db_execute(ctx: Context, sql_stmts) -> list[dict]:
         return results
     except Exception as e:
         log.error(f"Failed to execute operation sqls: sqls: {sql_stmts}, error: {e}")
-        raise e
+        raise
 
 
 def db_create_user(ctx: Context, username: str, password: str) -> str:
@@ -233,7 +234,7 @@ def db_create_user(ctx: Context, username: str, password: str) -> str:
         return f"success, username: {fullname}"
     except Exception as e:
         log.error(f"Failed to create database user {username}: {e}")
-        raise e
+        raise
 
 
 def db_remove_user(ctx: Context, username: str):
@@ -243,7 +244,7 @@ def db_remove_user(ctx: Context, username: str):
         return f"success, deleted user with username {username}"
     except Exception as e:
         log.error(f"Failed to remove database user {username}: {e}")
-        raise e
+        raise
 
 
 def create_mcp_server(

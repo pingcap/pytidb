@@ -1,12 +1,14 @@
+import datetime
 import os
+from typing import Any, ClassVar
+
 import dotenv
 from openai import OpenAI
+
 from pytidb import TiDBClient
-import datetime
-from typing import List, Dict, Any
-from pytidb.embeddings import EmbeddingFunction
-from pytidb.schema import TableModel, Field, Column
 from pytidb.datatype import TEXT
+from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Column, Field, TableModel
 
 dotenv.load_dotenv()
 
@@ -17,7 +19,7 @@ def init_clients():
     openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
     tidb_client = TiDBClient.connect(
         host=os.getenv("TIDB_HOST"),
-        port=int(os.getenv("TIDB_PORT", 4000)),
+        port=int(os.getenv("TIDB_PORT", "4000")),
         username=os.getenv("TIDB_USERNAME"),
         password=os.getenv("TIDB_PASSWORD"),
         database=os.getenv("TIDB_DATABASE", "memory_example"),
@@ -43,12 +45,12 @@ class Memory:
         # Create the MemoryRecord class dynamically with proper embedding field
         class MemoryRecord(TableModel):
             __tablename__ = "memories"
-            __table_args__ = {"extend_existing": True}
+            __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
             id: int = Field(default=None, primary_key=True)
             user_id: str
             memory: str = Field(sa_column=Column(TEXT))
-            embedding: List[float] = embedding_fn.VectorField(source_field="memory")
+            embedding: list[float] = embedding_fn.VectorField(source_field="memory")
             created_at: datetime.datetime = Field(
                 default_factory=lambda: datetime.datetime.now(datetime.UTC)
             )
@@ -56,7 +58,7 @@ class Memory:
         self.MemoryRecord = MemoryRecord
         self.table = tidb_client.create_table(schema=MemoryRecord, if_exists="skip")
 
-    def add(self, messages: List[Dict[str, Any]], user_id: str = "default_user"):
+    def add(self, messages: list[dict[str, Any]], user_id: str = "default_user"):
         """Add a new memory by extracting key facts from conversation."""
         prompt = """Extract the key facts from the following conversation. Only return the facts as a single string, do not include any explanation or formatting.\n\n"""
         for m in messages:
@@ -76,7 +78,7 @@ class Memory:
 
     def search(
         self, query: str, user_id: str = "default_user", limit: int = 3
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Search for relevant memories using vector similarity."""
         results = (
             self.table.search(query=query, search_type="vector")
@@ -90,7 +92,7 @@ class Memory:
         )
         return {"results": results}
 
-    def get_all_memories(self, user_id: str = "default_user") -> List[Dict]:
+    def get_all_memories(self, user_id: str = "default_user") -> list[dict]:
         """Get all memories for a user, ordered by creation date."""
         results = self.table.query(
             filters={"user_id": user_id}, order_by={"created_at": "desc"}

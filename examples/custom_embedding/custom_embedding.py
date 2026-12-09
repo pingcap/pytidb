@@ -1,8 +1,9 @@
-from typing import Any, Optional, List
+from typing import Any
+
+from FlagEmbedding import BGEM3FlagModel
 
 from pytidb.embeddings.base import BaseEmbeddingFunction, EmbeddingSourceType
 from pytidb.schema import Field
-from FlagEmbedding import BGEM3FlagModel
 
 
 class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
@@ -14,7 +15,7 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
     use_fp16: bool = Field(
         True, description="Whether to use FP16 precision for faster inference"
     )
-    device: Optional[str] = Field(
+    device: str | None = Field(
         None, description="Device to run the model on (auto-detected if None)"
     )
 
@@ -22,7 +23,7 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
         self,
         model_name: str = "BAAI/bge-m3",
         use_fp16: bool = True,
-        device: Optional[str] = None,
+        device: str | None = None,
         **kwargs,
     ):
         """
@@ -48,7 +49,7 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
             self.model_name, use_fp16=self.use_fp16, device=self.device
         )
 
-    def _encode_text(self, text: str) -> List[float]:
+    def _encode_text(self, text: str) -> list[float]:
         """
         Encode text using BGE-M3 model.
 
@@ -71,8 +72,8 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
             return dense_vector[0].tolist()
 
     def get_query_embedding(
-        self, query: Any, source_type: Optional[EmbeddingSourceType] = "text", **kwargs
-    ) -> List[float]:
+        self, query: Any, source_type: EmbeddingSourceType | None = "text", **kwargs
+    ) -> list[float]:
         """
         Get embedding for a query.
 
@@ -94,8 +95,8 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
         return self._encode_text(text_input)
 
     def get_source_embedding(
-        self, source: Any, source_type: Optional[EmbeddingSourceType] = "text", **kwargs
-    ) -> List[float]:
+        self, source: Any, source_type: EmbeddingSourceType | None = "text", **kwargs
+    ) -> list[float]:
         """
         Get embedding for a source field value.
 
@@ -118,10 +119,10 @@ class BGEM3EmbeddingFunction(BaseEmbeddingFunction):
 
     def get_source_embeddings(
         self,
-        sources: List[Any],
-        source_type: Optional[EmbeddingSourceType] = "text",
+        sources: list[Any],
+        source_type: EmbeddingSourceType | None = "text",
         **kwargs,
-    ) -> List[List[float]]:
+    ) -> list[list[float]]:
         """
         Get embeddings for multiple source field values.
 

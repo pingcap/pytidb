@@ -1,15 +1,15 @@
-from typing import Any, Dict, List
+from typing import Any
 
 import pytest
 from sqlmodel import and_, or_
 
-from pytidb.schema import TableModel, Field, Column
 from pytidb.datatype import JSON
+from pytidb.schema import Column, Field, TableModel
 from pytidb.table import Table
 
 
 class FilterTestCase:
-    def __init__(self, name: str, filters: Dict[str, Any], expected: List[str]):
+    def __init__(self, name: str, filters: dict[str, Any], expected: list[str]):
         self.name = name
         self.filters = filters
         self.expected = expected
@@ -20,7 +20,7 @@ class ChunkWithMeta(TableModel):
     id: int = Field(primary_key=True)
     text: str = Field(max_length=20)
     document_id: int = Field()
-    meta: Dict[str, Any] = Field(sa_column=Column(JSON))
+    meta: dict[str, Any] = Field(sa_column=Column(JSON))
 
 
 @pytest.fixture(scope="module")

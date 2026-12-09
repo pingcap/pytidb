@@ -1,4 +1,4 @@
-from memory import init_clients, Memory, chat_with_memories
+from memory import Memory, chat_with_memories, init_clients
 
 # Initialize clients
 openai_client, tidb_client, embedding_fn = init_clients()

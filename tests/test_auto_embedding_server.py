@@ -1,10 +1,11 @@
-from typing import Optional
 import os
+
 import pytest
+from sqlalchemy.exc import DBAPIError
+
 from pytidb import TiDBClient
 from pytidb.embeddings import EmbeddingFunction
-from pytidb.schema import TableModel, Field
-
+from pytidb.schema import Field, TableModel
 
 pytestmark = pytest.mark.external_models
 
@@ -53,7 +54,7 @@ EMBEDDING_MODELS = [
 ]
 
 
-def _should_skip(shared_client: TiDBClient, model_id: str) -> Optional[str]:
+def _should_skip(shared_client: TiDBClient, model_id: str) -> str | None:
     # Skip auto embedding tests if not connected to TiDB Serverless
     if not shared_client.is_serverless:
         return "Currently, Only TiDB Serverless supports auto embedding"
@@ -131,8 +132,8 @@ def test_auto_embedding(shared_client: TiDBClient, text_embed: EmbeddingFunction
     class ChunkBase(TableModel, table=False):
         __tablename__ = f"chunks_with_{model_id}_auto_embedding"
         id: int = Field(primary_key=True)
-        text: Optional[str] = Field()
-        text_vec: Optional[list[float]] = text_embed.VectorField(
+        text: str | None = Field()
+        text_vec: list[float] | None = text_embed.VectorField(
             source_field="text",
             index=False,
         )
@@ -207,7 +208,7 @@ def test_auto_embedding(shared_client: TiDBClient, text_embed: EmbeddingFunction
     # Test saving with a pre-existing vector field.
     # When auto embedding is enabled, manual updates to the vector field should be disallowed.
     existing_vector = [0.1] * text_embed.dimensions
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError, match="(?i)generated column"):
         tbl.save(
             Chunk(id=9, text="save_with_vector", text_vec=existing_vector, user_id=4)
         )

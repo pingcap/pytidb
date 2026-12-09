@@ -1,8 +1,9 @@
 import pytest
+
 from pytidb import TiDBClient
-from pytidb.orm.indexes import VectorIndex
 from pytidb.orm.distance_metric import DistanceMetric
-from pytidb.schema import TableModel, Field, VectorField
+from pytidb.orm.indexes import VectorIndex
+from pytidb.schema import Field, TableModel, VectorField
 
 
 class TestCreateVectorIndex:

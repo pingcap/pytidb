@@ -1,9 +1,11 @@
 import os
+
 import dotenv
-from pytidb.embeddings import EmbeddingFunction
-from pytidb.schema import TableModel, Field
-from pytidb.datatype import TEXT
+
 from pytidb import TiDBClient
+from pytidb.datatype import TEXT
+from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Field, TableModel
 
 # Load environment variables
 dotenv.load_dotenv()

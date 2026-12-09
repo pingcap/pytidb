@@ -1,8 +1,10 @@
 import os
+
+from dotenv import load_dotenv
+
 from pytidb import TiDBClient
 from pytidb.embeddings import EmbeddingFunction
-from pytidb.schema import TableModel, Field
-from dotenv import load_dotenv
+from pytidb.schema import Field, TableModel
 
 # Load environment variables from .env file
 load_dotenv()
@@ -11,7 +13,7 @@ load_dotenv()
 print("=== Connect to TiDB ===")
 db = TiDBClient.connect(
     host=os.getenv("TIDB_HOST"),
-    port=int(os.getenv("TIDB_PORT", 4000)),
+    port=int(os.getenv("TIDB_PORT", "4000")),
     username=os.getenv("TIDB_USERNAME"),
     password=os.getenv("TIDB_PASSWORD"),
     database=os.getenv("TIDB_DATABASE", "quickstart_example"),

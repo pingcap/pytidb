@@ -1,5 +1,4 @@
 import enum
-from typing import Union
 
 
 class DistanceMetric(str, enum.Enum):
@@ -41,7 +40,7 @@ class DistanceMetric(str, enum.Enum):
             )
 
 
-def validate_distance_metric(value: Union[str, DistanceMetric]) -> DistanceMetric:
+def validate_distance_metric(value: str | DistanceMetric) -> DistanceMetric:
     """
     Validate and convert distance metric parameter.
 
@@ -79,6 +78,6 @@ def validate_distance_metric(value: Union[str, DistanceMetric]) -> DistanceMetri
                 f"Invalid distance metric: {value}. Valid options: L1, L2, COSINE, NEGATIVE_INNER_PRODUCT"
             )
     else:
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004 - the validator promises ValueError for invalid metrics
             f"Invalid distance metric type: {type(value)}. Expected string or DistanceMetric enum"
         )

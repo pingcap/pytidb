@@ -1,12 +1,12 @@
-from typing import Literal, Union
+from typing import Literal
 
-from sqlalchemy.sql.schema import Index
 from sqlalchemy import text
+from sqlalchemy.sql.schema import Index
+
 from pytidb.orm._typing import _CreateDropBind
 from pytidb.orm.distance_metric import DistanceMetric, validate_distance_metric
 from pytidb.orm.tiflash_replica import TiFlashReplica
 from pytidb.utils import TIDB_SERVERLESS_HOST_PATTERN
-
 
 """
 The algorithm used for vector index.
@@ -31,7 +31,7 @@ class VectorIndex(Index):
         self,
         name,
         *columns,
-        distance_metric: Union[DistanceMetric, str] = DistanceMetric.COSINE,
+        distance_metric: DistanceMetric | str = DistanceMetric.COSINE,
         algorithm: VectorIndexAlgorithm = "HNSW",
         ensure_columnar_replica: bool = True,
         **kw,

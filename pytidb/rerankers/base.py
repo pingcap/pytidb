@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -14,7 +13,7 @@ class BaseReranker(ABC):
     def rerank(
         self,
         query: str,
-        documents: List[str],
-        top_n: Optional[int] = None,
-    ) -> List[RerankResult]:
+        documents: list[str],
+        top_n: int | None = None,
+    ) -> list[RerankResult]:
         raise NotImplementedError()

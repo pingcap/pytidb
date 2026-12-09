@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Vector Search with Real-time Data Demo
 
@@ -7,16 +6,17 @@ simulating an e-commerce recommendation system based on user preferences.
 """
 
 import os
-from typing import List, Dict, Any
+import textwrap
+from typing import Any
 
 import dotenv
-import textwrap
 import streamlit as st
+from sqlalchemy.exc import SQLAlchemyError
 
 from pytidb import Table, TiDBClient
-from pytidb.schema import TableModel, Field
-from pytidb.embeddings import EmbeddingFunction
 from pytidb.datatype import TEXT
+from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Field, TableModel
 
 # Load environment variables
 dotenv.load_dotenv()
@@ -54,8 +54,8 @@ def connect_to_tidb() -> TiDBClient:
             ensure_db=True,
         )
         return db
-    except Exception as e:
-        st.error(f"Failed to connect to TiDB: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to connect to TiDB: {e!s}")
         st.stop()
 
 
@@ -73,8 +73,8 @@ def setup_embedding_function(db: TiDBClient) -> EmbeddingFunction:
             model_name="openai/text-embedding-3-small",
         )
         return embed_func
-    except Exception as e:
-        st.error(f"Failed to setup embedding function: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to setup embedding function: {e!s}")
         st.stop()
 
 
@@ -102,8 +102,8 @@ def setup_table(db: TiDBClient, embed_func: EmbeddingFunction) -> Table:
             table = db.create_table(schema=Product, if_exists="overwrite")
 
         return table
-    except Exception as e:
-        st.error(f"Failed to setup table: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Failed to setup table: {e!s}")
         st.stop()
 
 
@@ -153,13 +153,13 @@ def load_initial_data(table: Table):
 
     try:
         table.bulk_insert(initial_products)
-    except Exception as e:
-        st.error(f"Failed to load initial data: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to load initial data: {e!s}")
 
 
 def get_recommendations(
     table: Table, user_profile: str, limit: int = 5, distance_threshold: float = 0.85
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Get product recommendations based on user profile using vector search"""
     try:
         # Perform vector search with user profile as query
@@ -179,23 +179,23 @@ def get_recommendations(
             )
 
         return results
-    except Exception as e:
+    except (SQLAlchemyError, ValueError) as e:
         if "st" in globals():
-            st.error(f"Failed to get recommendations: {str(e)}")
+            st.error(f"Failed to get recommendations: {e!s}")
         else:
-            print(f"Failed to get recommendations: {str(e)}")
+            print(f"Failed to get recommendations: {e!s}")
         return []
 
 
-def get_all_products(table: Table) -> List[Dict[str, Any]]:
+def get_all_products(table: Table) -> list[dict[str, Any]]:
     """Get all products from the database"""
     try:
         # Use table.query() to get all products
         products = table.query().to_list()
         # table.query().to_list() returns a list of dicts already
         return products
-    except Exception as e:
-        st.error(f"Failed to get all products: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Failed to get all products: {e!s}")
         return []
 
 
@@ -208,8 +208,8 @@ def add_product(table: Table, name: str, description: str, category: str, price:
         )
         table.insert(new_product)
         return True
-    except Exception as e:
-        st.error(f"Failed to add product: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to add product: {e!s}")
         return False
 
 
@@ -240,11 +240,11 @@ def update_product(
             table.insert(updated_product)
             session.commit()
         return True
-    except Exception as e:
+    except (SQLAlchemyError, ValueError) as e:
         if "st" in globals():
-            st.error(f"Failed to update product: {str(e)}")
+            st.error(f"Failed to update product: {e!s}")
         else:
-            print(f"Failed to update product: {str(e)}")
+            print(f"Failed to update product: {e!s}")
         return False
 
 
@@ -254,15 +254,15 @@ def delete_product(table: Table, product_id: int):
         # Use table.delete() to delete product
         table.delete(filters={"id": product_id})
         return True
-    except Exception as e:
+    except SQLAlchemyError as e:
         if "st" in globals():
-            st.error(f"Failed to delete product: {str(e)}")
+            st.error(f"Failed to delete product: {e!s}")
         else:
-            print(f"Failed to delete product: {str(e)}")
+            print(f"Failed to delete product: {e!s}")
         return False
 
 
-def render_mobile_ui(recommendations: List[Dict[str, Any]], user_profile: str):
+def render_mobile_ui(recommendations: list[dict[str, Any]], user_profile: str):
     """Render the left side mobile shopping app UI"""
 
     st.markdown(
@@ -417,9 +417,10 @@ def render_admin_panel(table: Table):
             with st.container():
                 col1, col2, col3 = st.columns([6, 1, 1])
 
+                edit_key = f"edit_{product['id']}"
+                editing = st.session_state.edit_mode.get(edit_key, False)
                 with col1:
-                    edit_key = f"edit_{product['id']}"
-                    if st.session_state.edit_mode.get(edit_key, False):
+                    if editing:
                         # --- EDIT MODE ---
                         with st.form(key=f"edit_form_{product['id']}"):
                             new_name = st.text_input(
@@ -454,19 +455,18 @@ def render_admin_panel(table: Table):
                             with btn_col_save:
                                 if st.form_submit_button(
                                     "💾 Save", use_container_width=True
+                                ) and update_product(
+                                    table,
+                                    st.session_state.db,
+                                    product["id"],
+                                    new_name,
+                                    new_desc,
+                                    new_category,
+                                    new_price,
                                 ):
-                                    if update_product(
-                                        table,
-                                        st.session_state.db,
-                                        product["id"],
-                                        new_name,
-                                        new_desc,
-                                        new_category,
-                                        new_price,
-                                    ):
-                                        st.success("Product updated!")
-                                        st.session_state.edit_mode[edit_key] = False
-                                        st.rerun()
+                                    st.success("Product updated!")
+                                    st.session_state.edit_mode[edit_key] = False
+                                    st.rerun()
                             with btn_col_cancel:
                                 if st.form_submit_button(
                                     "❌ Cancel",
@@ -487,26 +487,27 @@ def render_admin_panel(table: Table):
 
                 # These buttons will now be vertically centered with the content in col1
                 with col2:
-                    if not st.session_state.edit_mode.get(edit_key, False):
-                        if st.button(
-                            "✏️",
-                            key=f"edit_btn_{product['id']}",
-                            help="Edit",
-                            use_container_width=True,
-                        ):
-                            st.session_state.edit_mode[edit_key] = True
-                            st.rerun()
+                    if not editing and st.button(
+                        "✏️",
+                        key=f"edit_btn_{product['id']}",
+                        help="Edit",
+                        use_container_width=True,
+                    ):
+                        st.session_state.edit_mode[edit_key] = True
+                        st.rerun()
                 with col3:
-                    if not st.session_state.edit_mode.get(edit_key, False):
-                        if st.button(
+                    if (
+                        not editing
+                        and st.button(
                             "🗑️",
                             key=f"delete_btn_{product['id']}",
                             help="Delete",
                             use_container_width=True,
-                        ):
-                            if delete_product(table, product["id"]):
-                                st.success("Product deleted!")
-                                st.rerun()
+                        )
+                        and delete_product(table, product["id"])
+                    ):
+                        st.success("Product deleted!")
+                        st.rerun()
                 st.divider()
 
     # --- ADD NEW PRODUCT FORM ---

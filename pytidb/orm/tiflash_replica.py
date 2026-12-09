@@ -1,9 +1,12 @@
-from typing import Optional, Any, TypedDict
-from sqlalchemy.sql.schema import SchemaItem
+from typing import Any, TypedDict
+
+from sqlalchemy import Connection, Engine, Table, select
 from sqlalchemy.sql.base import DialectKWArgs
 from sqlalchemy.sql.ddl import _CreateBase
-from sqlalchemy import Connection, Engine, select, Table
+from sqlalchemy.sql.schema import SchemaItem
+
 from pytidb.orm._typing import _CreateDropBind
+
 from .information_schema import tiflash_replica
 
 
@@ -51,8 +54,8 @@ class TiFlashReplica(DialectKWArgs, SchemaItem):
         self,
         table: "Table",
         replica_count: int = 1,
-        quote: Optional[bool] = None,
-        info: Optional[dict] = None,
+        quote: bool | None = None,
+        info: dict | None = None,
         **dialect_kw: Any,
     ) -> None:
         """Construct a TiFlash replica object.

@@ -1,13 +1,13 @@
 import os
+
 import pytest
 
-from pytidb import TiDBClient, Table
+from pytidb import Table, TiDBClient
+from pytidb.datatype import TEXT
 from pytidb.embeddings import EmbeddingFunction
 from pytidb.rerankers import Reranker
 from pytidb.rerankers.base import BaseReranker
-from pytidb.schema import TableModel, Field, DistanceMetric
-from pytidb.datatype import TEXT
-
+from pytidb.schema import DistanceMetric, Field, TableModel
 
 pytestmark = pytest.mark.external_models
 

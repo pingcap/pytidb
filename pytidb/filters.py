@@ -1,21 +1,20 @@
 import re
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import sqlalchemy
 from sqlalchemy import (
     BinaryExpression,
     BooleanClauseList,
-    ColumnElement,
-    text,
-    FromClause,
     Column,
+    ColumnElement,
+    FromClause,
+    text,
 )
 from sqlalchemy.orm.util import AliasedClass
 
 from pytidb.schema import TableModel
 
-
-Filters = Union[Dict[str, Any], str, ColumnElement[bool]]
+Filters = dict[str, Any] | str | ColumnElement[bool]
 
 
 # SQL filter operators:
@@ -23,7 +22,7 @@ Filters = Union[Dict[str, Any], str, ColumnElement[bool]]
 
 def build_filter_clauses(
     filters: Filters, target_table: FromClause
-) -> List[BinaryExpression]:
+) -> list[BinaryExpression]:
     """
     Build filter clauses for the given filters.
 
@@ -41,7 +40,7 @@ def build_filter_clauses(
     elif isinstance(filters, ColumnElement):
         return [build_expression_filter_clauses(filters, target_table)]
     else:
-        raise ValueError(f"Unsupported filters: {type(filters)}")
+        raise TypeError(f"Unsupported filters: {type(filters)}")
 
 
 # Dictionary-like filter:
@@ -68,9 +67,9 @@ JSON_FIELD_PATTERN = re.compile(
 
 
 def build_dict_filter_clauses(
-    filters: Dict[str, Any] | None,
+    filters: dict[str, Any] | None,
     target: FromClause | TableModel,
-) -> List[BinaryExpression]:
+) -> list[BinaryExpression]:
     if filters is None:
         return []
 
@@ -80,7 +79,7 @@ def build_dict_filter_clauses(
     elif isinstance(target, FromClause):
         columns = target.c
     else:
-        raise ValueError(f"Unsupported target type for filters: {type(target)}")
+        raise TypeError(f"Unsupported target type for filters: {type(target)}")
 
     for key, value in filters.items():
         if key.lower() == AND:
@@ -141,8 +140,8 @@ def build_dict_filter_clauses(
 
 
 def build_dict_column_filter(
-    column: Any, conditions: Dict[str, Any]
-) -> Optional[BinaryExpression]:
+    column: Any, conditions: dict[str, Any]
+) -> BinaryExpression | None:
     column_filters = []
     for operator, val in conditions.items():
         op = operator.lower()
@@ -187,13 +186,13 @@ def handle_binary_expression_filter(
 
 def build_expression_filter_clauses(
     filter: ColumnElement[bool], target_table: FromClause
-) -> List[BinaryExpression]:
+) -> list[BinaryExpression]:
     if isinstance(target_table, AliasedClass):
         columns = target_table._aliased_insp.local_table.c
     elif isinstance(target_table, FromClause):
         columns = target_table.c
     else:
-        raise ValueError(f"Unsupported target table type: {type(target_table)}")
+        raise TypeError(f"Unsupported target table type: {type(target_table)}")
 
     if isinstance(filter, BinaryExpression):
         return handle_binary_expression_filter(filter, columns)
@@ -206,4 +205,4 @@ def build_expression_filter_clauses(
         filter.clauses = clauses
         return filter
     else:
-        raise ValueError(f"Unsupported filters: {type(filter)}")
+        raise ValueError(f"Unsupported filters: {type(filter)}")  # noqa: TRY004 - valid ColumnElement, unsupported expression

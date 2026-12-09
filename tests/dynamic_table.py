@@ -1,10 +1,8 @@
-from typing import Type
-
-from pytidb.schema import TableModel, Field, VectorField
+from pytidb.schema import Field, TableModel, VectorField
 
 
 def test_dynamic_table_creation(db):
-    def get_chunk_model(tbl_name: str, dims: int) -> Type[TableModel]:
+    def get_chunk_model(tbl_name: str, dims: int) -> type[TableModel]:
         class Chunk(TableModel):
             __tablename__ = tbl_name
             id: int = Field(primary_key=True)

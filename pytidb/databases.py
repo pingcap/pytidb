@@ -1,11 +1,12 @@
+from typing import Literal
+
 from sqlalchemy import Engine, text
-from typing import Optional, Literal
 
 
 def create_database(
     db_engine: Engine,
     name: str,
-    if_exists: Optional[Literal["raise", "skip"]] = "raise",
+    if_exists: Literal["raise", "skip"] | None = "raise",
 ):
     if if_exists not in ["raise", "skip"]:
         raise ValueError(f"Invalid if_exists value: {if_exists}")

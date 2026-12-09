@@ -4,17 +4,15 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from pytidb import TiDBClient, Table
+from pytidb import Table, TiDBClient
+from pytidb.datatype import JSON, VECTOR
 from pytidb.orm.indexes import VectorIndex
 from pytidb.rerankers import Reranker
 from pytidb.rerankers.base import BaseReranker
-from pytidb.schema import DistanceMetric, TableModel, Field, Column, Relationship
-from pytidb.sql import or_
-from pytidb.datatype import VECTOR, JSON
+from pytidb.schema import Column, DistanceMetric, Field, Relationship, TableModel
 from pytidb.search import SCORE_LABEL
-
+from pytidb.sql import or_
 from tests.utils import normalize_sql
-
 
 # Vector Search
 

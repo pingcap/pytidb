@@ -1,10 +1,11 @@
 import logging
 import os
 import uuid
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
 from dotenv import load_dotenv
+from sqlalchemy.exc import SQLAlchemyError
 
 from pytidb import TiDBClient
 from pytidb.embeddings import EmbeddingFunction
@@ -50,9 +51,10 @@ def shared_client(env) -> Generator[TiDBClient, None, None]:
 
     try:
         tidb_client.drop_database(db_name)
+    except SQLAlchemyError:
+        logger.exception("Failed to drop test database %s", db_name)
+    finally:
         tidb_client.disconnect()
-    except Exception as e:
-        logger.error(f"Failed to drop test database {db_name}: {e}")
 
 
 @pytest.fixture()
@@ -70,9 +72,10 @@ def isolated_client(env) -> Generator[TiDBClient, None, None]:
 
     try:
         client.drop_database(db_name)
+    except SQLAlchemyError:
+        logger.exception("Failed to drop test database %s", db_name)
+    finally:
         client.disconnect()
-    except Exception as e:
-        logger.error(f"Failed to drop test database {db_name}: {e}")
 
 
 @pytest.fixture(scope="session", autouse=True)

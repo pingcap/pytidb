@@ -1,8 +1,8 @@
 import pytest
+
 from pytidb import TiDBClient
 from pytidb.orm.indexes import FullTextIndex
-from pytidb.schema import TableModel, Field, FullTextField
-
+from pytidb.schema import Field, FullTextField, TableModel
 
 # Fulltext Index
 

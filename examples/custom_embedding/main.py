@@ -1,9 +1,11 @@
 import os
+
 import dotenv
 from custom_embedding import BGEM3EmbeddingFunction
-from pytidb.schema import TableModel, Field
-from pytidb.datatype import TEXT
+
 from pytidb import TiDBClient
+from pytidb.datatype import TEXT
+from pytidb.schema import Field, TableModel
 
 # Load environment variables
 dotenv.load_dotenv()

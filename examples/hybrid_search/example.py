@@ -1,10 +1,11 @@
 import json
 import os
+
 import dotenv
 
 from pytidb import TiDBClient
 from pytidb.embeddings import EmbeddingFunction
-from pytidb.schema import FullTextField, TableModel, Field
+from pytidb.schema import Field, FullTextField, TableModel
 
 dotenv.load_dotenv()
 

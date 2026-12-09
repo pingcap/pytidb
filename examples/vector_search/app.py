@@ -1,16 +1,15 @@
-#!/usr/bin/env python3
 import os
-from typing import Any, List, Dict
+from typing import Any, ClassVar
 
 import dotenv
-import streamlit as st
 import pandas as pd
+import streamlit as st
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from pytidb import Table, TiDBClient
-from pytidb.schema import TableModel, Field
-from pytidb.embeddings import EmbeddingFunction
 from pytidb.datatype import JSON
-
+from pytidb.embeddings import EmbeddingFunction
+from pytidb.schema import Field, TableModel
 
 # Load environment variables
 dotenv.load_dotenv()
@@ -45,8 +44,8 @@ def connect_to_tidb() -> TiDBClient:
             ensure_db=True,
         )
         return db
-    except Exception as e:
-        st.error(f"Failed to connect to TiDB: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to connect to TiDB: {e!s}")
         st.stop()
 
 
@@ -57,7 +56,7 @@ def setup_table(db: TiDBClient, text_embed: EmbeddingFunction) -> Table:
 
             class Chunk(TableModel):
                 __tablename__ = "chunks"
-                __table_args__ = {"extend_existing": True}
+                __table_args__: ClassVar[dict[str, bool]] = {"extend_existing": True}
 
                 id: int = Field(primary_key=True)
                 text: str = Field()
@@ -68,8 +67,8 @@ def setup_table(db: TiDBClient, text_embed: EmbeddingFunction) -> Table:
 
             table = db.create_table(schema=Chunk, if_exists="overwrite")
         return table
-    except Exception as e:
-        st.error(f"Failed to create table: {str(e)}")
+    except SQLAlchemyError as e:
+        st.error(f"Failed to create table: {e!s}")
         st.stop()
 
 
@@ -196,13 +195,13 @@ def load_sample_data(table: Table, text_embed: EmbeddingFunction) -> None:
             Chunk = table.table_model
             table.bulk_insert([Chunk(**chunk) for chunk in sample_chunks])
     except Exception as e:
-        st.error(f"Failed to load sample data: {str(e)}")
+        st.error(f"Failed to load sample data: {e!s}")
         raise
 
 
 def perform_search(
     table, query_text: str, language: str, query_limit: int, distance_threshold: float
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     try:
         search_query = table.search(query_text).debug(True)
         if language != "all":
@@ -213,12 +212,12 @@ def perform_search(
             .limit(query_limit)
             .to_list()
         )
-    except Exception as e:
-        st.error(f"Failed to perform vector search: {str(e)}")
+    except (SQLAlchemyError, ValueError) as e:
+        st.error(f"Failed to perform vector search: {e!s}")
         return []
 
 
-def display_search_results(results: List[Dict[str, Any]], query_text: str):
+def display_search_results(results: list[dict[str, Any]], query_text: str):
     if not results:
         st.info("No results found for your query.")
         return
@@ -262,10 +261,10 @@ def setup():
     if table.rows() == 0 and not st.session_state.sample_data_loaded:
         try:
             load_sample_data(table, text_embed)
-        except Exception:
-            # e.g. duplicate key when another tab already loaded; mark loaded and rerun
-            st.session_state.sample_data_loaded = True
-            st.rerun()
+        except IntegrityError as exc:
+            # Another session may have inserted the same sample rows.
+            if exc.orig.args[0] != 1062:
+                raise
         st.session_state.sample_data_loaded = True
         st.rerun()
 

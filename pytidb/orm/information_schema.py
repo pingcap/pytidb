@@ -1,4 +1,4 @@
-from sqlalchemy import MetaData, Table, Column, String, Integer, Boolean, Float
+from sqlalchemy import Boolean, Column, Float, Integer, MetaData, String, Table
 
 ischema = MetaData()
 

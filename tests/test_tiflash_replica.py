@@ -1,8 +1,9 @@
 import pytest
-from sqlalchemy import Table, Column, Integer, String, MetaData
+from sqlalchemy import Column, Integer, MetaData, String, Table
+
 from pytidb import TiDBClient
 from pytidb.orm.tiflash_replica import TiFlashReplica
-from pytidb.schema import TableModel, Field
+from pytidb.schema import Field, TableModel
 from tests.conftest import generate_dynamic_name
 
 
@@ -104,7 +105,7 @@ class TestTiFlashReplicaWithTableModel:
             table._sa_table.drop(self.client.db_engine, checkfirst=True)
 
     def test_drop_replica(self):
-        table, table_name = self._create_test_table()
+        table, _table_name = self._create_test_table()
         try:
             replica = TiFlashReplica(table._sa_table, replica_count=1)
             replica.create(self.client.db_engine)
@@ -125,7 +126,7 @@ class TestTiFlashReplicaWithTableModel:
             table._sa_table.drop(self.client.db_engine, checkfirst=True)
 
     def test_invalid_replica_count(self):
-        table, table_name = self._create_test_table()
+        table, _table_name = self._create_test_table()
         try:
             with pytest.raises(ValueError, match="replica_count must be non-negative"):
                 TiFlashReplica(table._sa_table, replica_count=-1)
