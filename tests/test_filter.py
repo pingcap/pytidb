@@ -83,6 +83,21 @@ DICT_FILTER_TEST_CASES = [
         expected=["foo", "biz"],
     ),
     FilterTestCase(
+        name="$or keeps fields in each branch together",
+        filters={"$or": [{"document_id": 2, "id": 2}, {"text": "foo"}]},
+        expected=["foo", "bar"],
+    ),
+    FilterTestCase(
+        name="$or with a nested condition and a sibling field",
+        filters={
+            "$or": [
+                {"document_id": 1, "$or": [{"id": 2}, {"id": 3}]},
+                {"text": "bar"},
+            ]
+        },
+        expected=["bar"],
+    ),
+    FilterTestCase(
         name="json column: $gt operator",
         filters={"meta.f": {"$gte": 0.5}},
         expected=["bar", "biz"],
