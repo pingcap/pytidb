@@ -228,8 +228,26 @@ class Table(Generic[T]):
         checkfirst = if_not_exists == "skip"
         self._sa_table.drop(self.db_engine, checkfirst=checkfirst)
 
-    def get(self, id: Any) -> T:
+    def get(self, id: Any, *, for_update: bool = False) -> T | None:
+        """Fetch a row by primary key, optionally using SELECT ... FOR UPDATE.
+
+        Use a surrounding `with client.session():` block for a locking read
+        so the lock remains held until the transaction commits or rolls back.
+        """
+        if for_update:
+            from pytidb.client import SESSION
+
+            session = SESSION.get()
+            if session is None or session.get_bind() is not self._db_engine:
+                raise RuntimeError(
+                    "for_update=True requires a client.session() block for this table"
+                )
+
         with self._client.session() as db_session:
+            if for_update:
+                return db_session.get(
+                    self._table_model, id, with_for_update=True, populate_existing=True
+                )
             return db_session.get(self._table_model, id)
 
     def insert(self, data: T | dict) -> T:
