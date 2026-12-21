@@ -1,4 +1,6 @@
 import pytest
+from sqlalchemy import event
+from sqlalchemy.dialects import mysql
 from sqlalchemy.exc import DataError
 from sqlmodel import Session
 
@@ -23,6 +25,27 @@ def player_table(shared_client):
         ]
     )
     return table
+
+
+def test_get_for_update(player_table: Table, shared_client: TiDBClient):
+    with pytest.raises(RuntimeError, match="requires a client.session"):
+        player_table.get(1, for_update=True)
+
+    with shared_client.session() as session:
+        statements = []
+
+        @event.listens_for(session, "do_orm_execute")
+        def collect_selects(state):
+            if state.is_select:
+                statements.append(str(state.statement.compile(dialect=mysql.dialect())))
+
+        player = player_table.get(1)
+        assert "FOR UPDATE" not in statements[-1]
+        # A locking read must issue SQL even when the player is already cached.
+        locked = player_table.get(1, for_update=True)
+        assert locked is player
+        assert statements[-1].endswith("FOR UPDATE")
+        assert player_table.get(-1, for_update=True) is None
 
 
 def test_db_client_commit(player_table: Table, shared_client: TiDBClient):
