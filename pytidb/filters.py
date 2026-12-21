@@ -100,7 +100,10 @@ def build_dict_filter_clauses(
                 )
             or_clauses = []
             for item in value:
-                or_clauses.extend(build_dict_filter_clauses(item, target))
+                # Fields in one dictionary form a single alternative.
+                conditions = build_dict_filter_clauses(item, target)
+                if conditions:
+                    or_clauses.append(sqlalchemy.and_(*conditions))
             if len(or_clauses) == 0:
                 continue
             filter_clauses.append(sqlalchemy.or_(*or_clauses))
