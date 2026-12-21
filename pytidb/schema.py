@@ -1,7 +1,8 @@
 import json
 from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict
 
-from pydantic import BaseModel
+import numpy as np
+from pydantic import BaseModel, SerializerFunctionWrapHandler, WrapSerializer
 from sqlalchemy import Column, Computed, Index
 from sqlmodel import Field, Relationship, SQLModel
 from sqlmodel.main import FieldInfo, RelationshipInfo, SQLModelMetaclass
@@ -71,6 +72,13 @@ class TableModel(SQLModel, metaclass=TableModelMeta):
     pass
 
 
+def _serialize_vector(value: Any, handler: SerializerFunctionWrapHandler):
+    # The VECTOR result processor returns NumPy arrays for list-typed fields.
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    return handler(value)
+
+
 def VectorField(
     dimensions: int,
     source_field: str | None = None,
@@ -115,7 +123,7 @@ def VectorField(
 
     sa_column = kwargs.pop("sa_column", default_sa_column)
 
-    return Field(
+    field = Field(
         sa_column=sa_column,
         schema_extra={
             "field_type": "vector",
@@ -132,6 +140,8 @@ def VectorField(
         },
         **kwargs,
     )
+    field.metadata.append(WrapSerializer(_serialize_vector))
+    return field
 
 
 def FullTextField(

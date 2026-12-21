@@ -1,4 +1,6 @@
+import json
 import logging
+import warnings
 from typing import Any
 
 import numpy as np
@@ -7,6 +9,27 @@ from pytidb import TiDBClient
 from pytidb.schema import Field, TableModel, VectorField
 
 logger = logging.getLogger(__name__)
+
+
+def test_vector_field_serialization():
+    class VectorRecord(TableModel):
+        __tablename__ = "test_vector_field_serialization"
+        id: int = Field(primary_key=True)
+        embedding: list[float] | None = VectorField(dimensions=2, index=False)
+
+    vector = np.array([0.25, -0.5], dtype=np.float32)
+    record = VectorRecord(id=1, embedding=vector)
+    expected = {"id": 1, "embedding": [0.25, -0.5]}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        assert record.model_dump() == expected
+        assert json.loads(record.model_dump_json()) == expected
+    assert record.embedding is vector
+
+    record.embedding = [1.0, 2.0]
+    assert record.model_dump()["embedding"] == [1.0, 2.0]
+    record.embedding = None
+    assert record.model_dump()["embedding"] is None
 
 
 def test_table_crud(shared_client):
