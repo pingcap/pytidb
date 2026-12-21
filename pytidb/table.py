@@ -535,7 +535,12 @@ class Table(Generic[T]):
             )
             return res.scalar()
 
-    def _has_tidb_index(self, column_name: str, index_type: str | None = None) -> bool:
+    def _has_tidb_index(
+        self,
+        column_name: str,
+        index_type: str | None = None,
+        index_name: str | None = None,
+    ) -> bool:
         table_name = self._identifier_preparer.quote(self.table_name)
         stmt = f"SHOW INDEXES FROM {table_name} WHERE Column_name = :column_name"
         params = {"column_name": column_name}
@@ -543,6 +548,10 @@ class Table(Generic[T]):
         if index_type is not None:
             stmt += " AND Index_type = :index_type"
             params["index_type"] = index_type
+
+        if index_name is not None:
+            stmt += " AND Key_name = :index_name"
+            params["index_name"] = index_name
 
         with self._client.session():
             res = self._client.query(stmt, params)
@@ -555,7 +564,8 @@ class Table(Generic[T]):
             return self._has_tidb_index(column_name, "HNSW")
 
     def has_fts_index(self, column_name: str) -> bool:
-        return self._has_tiflash_index(column_name, "FullText")
+        # TiDB Cloud Starter can omit full-text indexes from TIFLASH_INDEXES.
+        return self._has_tidb_index(column_name, "FULLTEXT")
 
     def create_vector_index(self, column_name: str, name: str | None = None, **kwargs):
         # TODO: Support if_exists.
@@ -576,5 +586,12 @@ class Table(Generic[T]):
             "table.create_fts_index() is an experimental API, use FullTextField instead."
         )
         index_name = name or f"fts_idx_{column_name}"
+        # SQLAlchemy's MySQL dialect does not recognize TiDB's FULLTEXT INDEX
+        # syntax when reflecting SHOW CREATE TABLE for checkfirst.
+        if if_exists == "skip" and self._has_tidb_index(
+            column_name, "FULLTEXT", index_name
+        ):
+            return
+
         fts_idx = FullTextIndex(index_name, self._columns[column_name])
-        fts_idx.create(self.client.db_engine, checkfirst=(if_exists == "skip"))
+        fts_idx.create(self.client.db_engine)
